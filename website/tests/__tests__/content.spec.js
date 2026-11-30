@@ -19,7 +19,7 @@ const pages = [
   },
   {
     name: 'blog-release',
-    url: '/blog/coralite-v0-43-1/'
+    url: '/blog/coralite-v1-6-0/'
   }
 ]
 

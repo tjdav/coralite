@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.3.0 Released: What Changed in 1.3.0"
+    description="Coralite v1.3.0 strengthens static-first output with zero-runtime JavaScript by default, makes `coralite-ignore` the single opt-out across the HTML pipeline,…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-12"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.3.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.3.0 Released</h1>
+        <p class="subhead">Coralite v1.3.0 strengthens static-first output with zero-runtime JavaScript by default, makes `coralite-ignore` the single opt-out across the HTML pipeline, removes dummy-export requirements for zero-JS static components, and adds Codeberg release tooling.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 12, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.3.0 shipped on November 12, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-3-0">changelog entry for v1.3.0</a>.</p>
+
+
+<h2 id="coralite-ignore-becomes-the-single-html-opt-out">`coralite-ignore` becomes the single HTML opt-out</h2>
+<p>Coralite now treats <code>coralite-ignore</code> as the one directive that opts markup out of token interpolation, custom-element compilation, hydration marking, validation, automatic fixing, and page-controller extraction. The parser, renderer, validators, fixers, and Volar plugin share offset-aware HTML parsing, so diagnostics and fixes point at exact source locations.</p>
+<ul>
+  <li><code>parseHTML()</code> and <code>extractScriptTagsFromHTML()</code> track source offsets for <code>&lt;script&gt;</code> tags.</li>
+  <li><code>&lt;slot coralite-ignore&gt;</code> marks projected slot content as literal.</li>
+  <li>A page may contain exactly one Coralite page controller <code>&lt;script&gt;</code>; duplicate controllers fail with <code>CORALITE-E107</code>.</li>
+  <li>Normal browser scripts remain allowed and untouched.</li>
+  <li>The renderer marks the selected page controller for removal and strips it from rendered output.</li>
+  <li>Rendered page config omits internal <code>page.script</code> and <code>page.blocks</code> values.</li>
+  <li>The build parses pages once and reuses parsed elements across handlers and rendering.</li>
+  <li>Component reports expose <code>ignoredSlots</code> and <code>templateSlots</code>.</li>
+  <li>The renderer preserves unknown <code>{{ missing }}</code> tokens inside regular custom-element slots and keeps ignored slots fully literal.</li>
+</ul>
+<p>The pipeline no longer automatically ignores custom elements inside <code>&lt;template&gt;</code>, <code>&lt;code&gt;</code>, <code>&lt;pre&gt;</code>, or <code>&lt;noscript&gt;</code>. Add <code>coralite-ignore</code> explicitly when literal markup is required. Components with declared slots no longer blanket-suppress validation; only <code>coralite-ignore</code> subtrees or explicitly ignored slots suppress processing.</p>
+<code-block language="html">
+&lt;!-- src/components/code-block.html --&gt;
+&lt;template id="code-block"&gt;
+  &lt;pre&gt;&lt;code&gt;&lt;slot coralite-ignore&gt;&lt;/slot&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;/template&gt;
+</code-block>
+<code-block language="html">
+&lt;!-- src/pages/index.html --&gt;
+&lt;code-block&gt;
+  &lt;script type="module"&gt;
+    export function server() {
+      return { count: 0 }
+    }
+  &lt;/script&gt;
+&lt;/code-block&gt;
+
+&lt;script type="module"&gt;
+  export function server() {
+    return { title: 'Pipeline' }
+  }
+
+  export const getters = {
+    greeting: ({ state }) =&gt; state.title
+  }
+&lt;/script&gt;
+</code-block>
+<p>Rendered result:</p>
+<ul>
+  <li>The renderer removes the page controller script from the output.</li>
+  <li>The <code>code-block</code> slot content stays literal.</li>
+  <li>The renderer leaves embedded <code>{{ count }}</code> and script text untouched.</li>
+  <li>Normal page scripts and external scripts stay intact.</li>
+  <li>The <code>code-block</code> component still compiles normally.</li>
+</ul>
+<h2 id="zero-js-static-components-without-dummy-exports">Zero-JS static components without dummy exports</h2>
+<p>Coralite now renders purely static components without placeholder exports or non-empty <code>&lt;script type="module"&gt;</code> blocks. <code>evaluateDevelopment()</code> and <code>evaluateProduction()</code> return an empty component definition when a module script declares no recognized named exports. <code>parseModule()</code> accepts empty or comment-only sibling scripts instead of raising <code>Script tag must contain text</code>.</p>
+<ul>
+  <li>Components with helper exports, comments, or no script render as zero-JS static components in development and production.</li>
+  <li>Static components no longer require boilerplate such as <code>export const attributes = {}</code>.</li>
+</ul>
+<p>Before:</p>
+<code-block language="html">
+&lt;template id="x-card"&gt;
+  &lt;div class="card"&gt;
+    Static content
+  &lt;/div&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  export const attributes = {}
+&lt;/script&gt;
+</code-block>
+<p>Now:</p>
+<code-block language="html">
+&lt;template id="x-card"&gt;
+  &lt;div class="card"&gt;
+    Static content
+  &lt;/div&gt;
+&lt;/template&gt;
+</code-block>
+<p>An empty script block also remains valid:</p>
+<code-block language="html">
+&lt;template id="x-card"&gt;
+  &lt;div class="card"&gt;
+    Static content
+  &lt;/div&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;&lt;/script&gt;
+</code-block>
+<h2 id="codeberg-release-tooling-and-versioned-release-archives">Codeberg release tooling and versioned release archives</h2>
+<p>The CLI adds Codeberg release support, versioned release archives, and tabbyAPI integration. The package also adopts a versioned release-note layout under <code>packages/coralite/releases/</code>.</p>
+<ul>
+  <li>The new layout stores one Markdown file per released version.</li>
+  <li>The added v1.1.0 and v1.2.0 notes document prior static rendering, page state, runtime namespace, and diagnostic work.</li>
+  <li>The provided diff does not expose the CLI surface, so this note does not list exact flags.</li>
+</ul>
+<code-block language="text">
+packages/coralite/releases/
+├── v1.1.0.md
+└── v1.2.0.md
+</code-block>
+<h2 id="bug-fixes-improvements">Bug Fixes & Improvements</h2>
+<h2 id="concurrent-dynamic-renders-isolate-page-context">Concurrent dynamic renders isolate page context</h2>
+<p>Coralite gives each concurrent dynamic render its own page object and fresh meta bag. The previous shared page object allowed the last writer to win, so enumerated locales rendered the same <code>server()</code> route params for every URL.</p>
+<ul>
+  <li>The dev server stops caching dynamic documents under the shared source-path request key.</li>
+  <li>Concrete route keys hold the HTML cache entries.</li>
+  <li>The dev server exposes <code>listener.close()</code> teardown that stops the live-reload watcher and disposes the esbuild context.</li>
+  <li>Release dry-run verification skips lifecycle scripts so it no longer rebuilds <code>dist</code> under concurrent test suites.</li>
+</ul>
+<h2 id="dynamic-import-resolution-anchors-authored-files">Dynamic import resolution anchors authored files</h2>
+<p>Coralite rewrites dynamic import expressions to a Coralite-aware importer before the production CommonJS transform. Relative and bare specifiers now resolve from the authored component or page instead of the executing library file.</p>
+<ul>
+  <li><code>rewriteDynamicImports</code> preserves lines, strings, comments, and <code>import.meta</code>.</li>
+  <li><code>createDynamicResolver</code> and <code>createDynamicImporter</code> handle extensionless files, directory indexes, JSON fallbacks, builtins, and virtual <code>coralite</code> modules.</li>
+  <li>Production transforms define <code>import.meta</code>; development exposes <code>import.meta.url</code> and <code>import.meta.resolve</code>.</li>
+  <li>The compiler prefers ESM conditional exports for bare imports.</li>
+</ul>
+<h2 id="imperative-custom-elements-load-from-client-contexts">Imperative custom elements load from client contexts</h2>
+<p>Plugin and page client code now create imperative custom elements through Coralite on-demand loaders. The update adds phase-2 and hook instance scoping, target owner fallback, docs, and regression coverage.</p>
+<h2 id="nested-slotted-custom-elements-hydrate-correctly">Nested slotted custom elements hydrate correctly</h2>
+<p>The renderer compiles nested custom elements inside slotted HTML and registers hydration for them. New browser e2e tests cover nested slotted custom elements.</p>
+<h2 id="page-token-and-changelog-rendering">Page token and changelog rendering</h2>
+<p>Coralite extracts the website changelog into <code>&lt;coralite-changelog no-hydration&gt;</code> and renders it server-side without page token hydration overhead.</p>
+<ul>
+  <li>The renderer parses HTML tokens directly through <code>parseHTML</code> and removes the <code>isomorphic-dompurify</code> dependency.</li>
+  <li>It differentiates HTML and plain-text tokens with <code>&lt;c-token&gt;</code> DOM boundaries and single-pass token evaluation.</li>
+  <li>Stable <code>textIndex</code> tracking splits mixed text nodes strictly around HTML tokens.</li>
+  <li>Slotted HTML page tokens now work inside custom elements.</li>
+  <li>Static server-only pages omit page token markers and <code>pageConfigObj</code> serialization.</li>
+  <li>The page runtime guard and <code>updatePageTokens</code> handle <code>type: html</code> without SSR overwrite.</li>
+</ul>
+<h2 id="cleanurls-nested-index-pages">cleanUrls nested index pages</h2>
+<p>The dev server resolves <code>cleanUrls: false</code> nested index pages correctly. Tests cover nested index mapping and collisions.</p>
+<h2 id="compiler-performance-refinements">Compiler performance refinements</h2>
+<p>The compiler skips slotted CSS partitioning when unused, avoids redundant token scans, reuses the script AST for stylesheet extraction, and reuses parsing artifacts across the build pipeline.</p>
+<h2 id="quote-aware-client-html-attribute-rewriting">Quote-aware client HTML attribute rewriting</h2>
+<p>Client HTML attribute rewriting now respects quoted values, so rewrites do not corrupt quoted attribute content.</p>
+<h2 id="page-script-extraction-skips-literal-regions">Page script extraction skips literal regions</h2>
+<p>The page script extractor skips templates and code blocks, so embedded literal markup does not interfere with controller selection.</p>
+<h2 id="internal-changes">Internal Changes</h2>
+<h2 id="documentation-consolidation">Documentation consolidation</h2>
+<p>Coralite consolidates imperative component guidance into a canonical reference page and adds short summaries and links across guides and agent docs. It documents imperative component dependency tracking, scanned versus unscanned client code, literal tag tracking, helper-module fallbacks, production DOM patch differences, and testing-mode masking.</p>
+<p>The <code>coralite-ignore</code> reference page documents page-element, custom-element, component-template, and slot semantics; distinguishes the attribute from validator pragma comments; documents one page controller script, normal script rules, <code>CORALITE-E107</code>, script/style raw text, fallback processing, and <code>ignoreByAttribute</code> differences.</p>
+<h2 id="compiler-runtime-namespace">Compiler runtime namespace</h2>
+<p>The compiler nests dynamic import runtime under the <code>coralite</code> namespace. It replaces ad-hoc <code>_&lt;em&gt;coralite&lt;/em&gt;import&lt;strong&gt;</code> and <code>&lt;/strong&gt;coralite&lt;em&gt;import&lt;/em&gt;meta&lt;strong&gt;</code> parameters with a single <code>coraliteRuntime</code> namespace object and stores linker-imported modules under <code>globalThis.&lt;/strong&gt;coralite__.imports</code> instead of VM sandbox globals.</p>
+<h2 id="module-and-test-maintenance">Module and test maintenance</h2>
+<p>The inject module moves regex constants to the top of the file. Test updates fix stale hydration and module-resolution assertions, isolate e2e servers on dedicated ports, and dispose the dev-mode esbuild context in the named-exports spec. The package version moves to 1.3.0.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-3-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

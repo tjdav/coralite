@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.5.0 Released: What Changed in 1.5.0"
+    description="Coralite v1.5.0 adds lazy on-demand rendering for dynamic routes in development and route-aware cache keys for incremental static builds. Production builds continue…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-22"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.5.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.5.0 Released</h1>
+        <p class="subhead">Coralite v1.5.0 adds lazy on-demand rendering for dynamic routes in development and route-aware cache keys for incremental static builds. Production builds continue to compile all pages into zero-JS static HTML by default while rebuilding only modified dynamic outputs.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 22, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.5.0 shipped on November 22, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-5-0">changelog entry for v1.5.0</a>.</p>
+
+
+<h2 id="lazy-dynamic-route-rendering-in-development">Lazy Dynamic Route Rendering in Development</h2>
+<p><code>coralite dev</code> now renders dynamic routes on request instead of pre-rendering every enumerated output at startup, reducing startup time and memory usage on large sites while leaving production builds uncapped. Test mode uses the same per-output request filtering.</p>
+<ul>
+  <li>Dev and test server startup in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/server.js">server.js</a> invokes <code>coralite.build()</code> with <code>{ dynamicPaths: [] }</code> to skip pre-rendering dynamic routes; incoming requests resolve <code>routeParams</code> via <code>resolveSource()</code> and pass <code>{ dynamicPaths: [routeParams] }</code> to the renderer in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/renderer.js">renderer.js</a>, which filters <code>enumeratedPaths</code> using <code>routeParamsKey()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/route.js">route.js</a>.</li>
+  <li><code>createPageCache()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/page-cache.js">page-cache.js</a> replaces the unbounded <code>Map</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/server.js">server.js</a> with a bounded LRU cache (defaulting to <code>256</code> entries) that tracks and evicts alias keys such as <code>page.html</code> and <code>page/index.html</code> together.</li>
+  <li>Development route and cache controls in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/config.js">config.js</a>, <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/create.js">create.js</a>, and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/types/core.js">core.js</a> add <code>dev.routeFilter</code>, <code>dev.maxPages</code> (aliased as <code>dev.limit</code>), and <code>dev.maxCacheEntries</code> (<code>0</code> disables caching), backed by <code>applyDevRouteLimits()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/route.js">route.js</a>.</li>
+  <li>File-change handling in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/server.js">server.js</a> reloads modified pages and fixture pages (<code>deleteItem</code> and <code>setItem</code>) and reapplies dev route limits during HMR so lazy requests do not render stale collection data.</li>
+</ul>
+<code-block language="js">
+// coralite.config.js
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  pages: './src/pages',
+  components: './src/components',
+  output: './dist',
+  dev: {
+    // Filter enumerated dynamic routes before applying the cap
+    routeFilter: ({ params }) =&gt; params.category !== 'archive',
+    // Cap total dynamic outputs in development (alias: `limit`)
+    maxPages: 100,
+    // Limit the in-memory LRU page cache (0 disables caching)
+    maxCacheEntries: 128
+  }
+})
+</code-block>
+<h2 id="route-aware-incremental-cache-keys">Route-Aware Incremental Cache Keys</h2>
+<p>Incremental builds now track individual dynamic page outputs using route-aware cache keys instead of relying solely on source file hashes. When a single record changes, only that output rebuilds while unchanged routes skip rendering and carry forward their manifest metadata and tracked assets.</p>
+<ul>
+  <li>Dynamic routes (<code>paths()</code>) are keyed by an <code>xxHash</code> of their sorted <code>params</code>, <code>path</code>, <code>pattern</code>, and deterministically serialized <code>server()</code> state via <code>stableSerialize()</code> in <code>createPageCacheKey()</code>.</li>
+  <li>Both dynamic and static pages can export <code>cacheKey({ route, state })</code> to supply a custom <code>string</code> or <code>number</code> cache key; returning any other type fails the build with <code>CORALITE-E404</code>.</li>
+  <li><code>.coralite/manifest.json</code> now records <code>version</code> (<code>MANIFEST_VERSION = 2</code>), automatically invalidating stale manifests from earlier builds.</li>
+  <li><code>addRenderQueue()</code> and <code>CoraliteCollection.prototype.updateItem()</code> accept <code>revision</code> (<code>string | number</code>) as an alias for <code>cacheKey</code> on virtual pagination entries.</li>
+</ul>
+<code-block language="html">
+&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;title&gt;{{ title }}&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;{{ title }}&lt;/h1&gt;
+  &lt;/body&gt;
+&lt;/html&gt;
+
+&lt;script type="module"&gt;
+  export async function paths ({ app }) {
+    const fs = await import('node:fs/promises')
+    const path = await import('node:path')
+    const files = await fs.readdir(path.join(app.options.projectRoot, 'data'))
+    return files
+      .filter((file) =&gt; file.endsWith('.json'))
+      .map((file) =&gt; ({ id: file.replace('.json', '') }))
+  }
+
+  export async function server ({ route, app }) {
+    const fs = await import('node:fs/promises')
+    const path = await import('node:path')
+    const raw = await fs.readFile(
+      path.join(app.options.projectRoot, 'data', `${route.params.id}.json`),
+      'utf8'
+    )
+    const record = JSON.parse(raw)
+    return { title: record.title, revision: record.revision }
+  }
+
+  export function cacheKey ({ route, state }) {
+    return `${route.params.id}:${state.revision}`
+  }
+&lt;/script&gt;
+</code-block>
+<p>Plugins queuing virtual pagination entries can pass <code>revision</code> directly to <code>addRenderQueue()</code>:</p>
+<code-block language="js">
+await app.addRenderQueue({
+  pathname: 'posts/page-2.html',
+  content: '&lt;h1&gt;Page 2&lt;/h1&gt;',
+  revision: 42
+}, buildId)
+</code-block>
+<h2 id="internal-changes">Internal Changes</h2>
+<h2 id="documentation-alignment">Documentation Alignment</h2>
+<p>Updated repository READMEs and the release changelog timeline to reflect the current project state.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-5-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
