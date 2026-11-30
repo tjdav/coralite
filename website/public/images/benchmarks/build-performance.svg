@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" viewBox="0 0 920 560" role="img" aria-label="Coralite build performance">
+<style>
+.title { font: 700 24px system-ui, sans-serif; fill: #0f172a }
+.subtitle { font: 13px system-ui, sans-serif; fill: #64748b }
+.section { font: 700 15px system-ui, sans-serif; fill: #0f172a }
+.label { font: 12px system-ui, sans-serif; fill: #334155 }
+.value { font: 12px system-ui, sans-serif; fill: #0f172a }
+.foot { font: 11px system-ui, sans-serif; fill: #94a3b8 }
+</style>
+<rect width="920" height="560" fill="#ffffff"/>
+<text x="60" y="42" class="title">Coralite build performance</text>
+<text x="60" y="64" class="subtitle">Warm builds are ~3.9x faster; cold builds are unchanged. Sharding is not faster than compact JSON.</text>
+<text x="60" y="92" class="section">Incremental build, 2,000 pages (ms)</text>
+  <text x="60" y="123" class="label">Cold build (before)</text>
+  <rect x="200" y="110" width="319" height="18" rx="3" fill="#94a3b8"/>
+  <text x="527" y="123" class="value">615.5 ms</text>
+  <text x="60" y="153" class="label">Cold build (after)</text>
+  <rect x="200" y="140" width="327" height="18" rx="3" fill="#0d9488"/>
+  <text x="535" y="153" class="value">630.7 ms</text>
+  <text x="60" y="183" class="label">Warm build (before)</text>
+  <rect x="200" y="170" width="221" height="18" rx="3" fill="#94a3b8"/>
+  <text x="429" y="183" class="value">425.2 ms</text>
+  <text x="60" y="213" class="label">Warm build (after)</text>
+  <rect x="200" y="200" width="57" height="18" rx="3" fill="#0d9488"/>
+  <text x="265" y="213" class="value">109.8 ms</text>
+  <text x="60" y="243" class="label">One record change (before)</text>
+  <rect x="200" y="230" width="204" height="18" rx="3" fill="#94a3b8"/>
+  <text x="412" y="243" class="value">393.2 ms</text>
+  <text x="60" y="273" class="label">One record change (after)</text>
+  <rect x="200" y="260" width="53" height="18" rx="3" fill="#0d9488"/>
+  <text x="261" y="273" class="value">102.9 ms</text><text x="60" y="318" class="section">Manifest save, 45,000 entries (ms)</text>
+  <text x="60" y="349" class="label">Legacy pretty JSON</text>
+  <rect x="200" y="336" width="327" height="18" rx="3" fill="#94a3b8"/>
+  <text x="535" y="349" class="value">153.6 ms</text>
+  <text x="60" y="379" class="label">Compact (default)</text>
+  <rect x="200" y="366" width="223" height="18" rx="3" fill="#0d9488"/>
+  <text x="431" y="379" class="value">104.5 ms</text>
+  <text x="60" y="409" class="label">Sharded (experimental)</text>
+  <rect x="200" y="396" width="225" height="18" rx="3" fill="#6366f1"/>
+  <text x="433" y="409" class="value">105.7 ms</text><text x="60" y="454" class="section">SSG build, 1,000 pages (seconds)</text>
+  <text x="60" y="485" class="label">Coralite</text>
+  <rect x="200" y="472" width="94" height="18" rx="3" fill="#0d9488"/>
+  <text x="302" y="485" class="value">0.301s</text>
+  <text x="60" y="515" class="label">Eleventy</text>
+  <rect x="200" y="502" width="327" height="18" rx="3" fill="#94a3b8"/>
+  <text x="535" y="515" class="value">1.047s</text>
+<text x="60" y="546" class="foot">Source: benchmarks/results/ · lower is better · committed with clean-checkout provenance</text>
+</svg>
