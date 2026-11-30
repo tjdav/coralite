@@ -1,5 +1,48 @@
 # Changelog
 
+## v1.6.0
+
+> Comparing `coralite-v1.5.0` to `HEAD`
+
+**Summary:** 21 commits
+
+### 🐛 Bug Fixes
+
+- invalidate cached templates when page source changes (renderer) ([c4dd62e](https://github.com/tjdav/coralite/commit/c4dd62e58784ae5536f1a03c72db380ee6cbcb82))
+- honor configured externalStyles in production builds (cli) ([db48c0b](https://github.com/tjdav/coralite/commit/db48c0b3703c943ea1fe6c2485bb6ba39a81a27a))
+- record provenance and repair incremental edge cases (bench) ([461b074](https://github.com/tjdav/coralite/commit/461b07463fa8ec61e883f81c970e76cd58ff7ba1))
+- label unchanged build units as cached (cli) ([cfb0067](https://github.com/tjdav/coralite/commit/cfb00672bbacb895e6f6d66c00d04a204bdb0fa6))
+- rewrite :host pseudos inside functional pseudo-classes (compiler) ([8515ef3](https://github.com/tjdav/coralite/commit/8515ef3c5e8db5df1be5c770dedb9f1cdf60ed5b))
+
+### ⚡ Performance Improvements
+
+- reuse parsed page template across outputs (renderer) ([68f74d1](https://github.com/tjdav/coralite/commit/68f74d1f46c649035c952ec36e36a24412cd357f))
+- reduce lists store bookkeeping (plugin) ([b7e3b2a](https://github.com/tjdav/coralite/commit/b7e3b2a39ab6a25fff6dca4401812e0a1a1f26ef))
+- skip HTML processing when no rewrite is needed (client) ([2057052](https://github.com/tjdav/coralite/commit/20570522c35e8285d0961a5aad319658719bcc44))
+- partition locale config into hashed chunks (plugin) ([04c15db](https://github.com/tjdav/coralite/commit/04c15dbd151a3c8bea0c258ada904add0e943d64))
+- add sharded incremental manifest storage (manifest) ([92e25f0](https://github.com/tjdav/coralite/commit/92e25f0c729a80e9df9c0d687fbbbf1eec2576cf))
+- skip SSR work for unchanged cached pages (renderer) ([717aa43](https://github.com/tjdav/coralite/commit/717aa43b75a0dfaa48720e58307a1b67ae88e667))
+- add build performance benchmark suite (test) ([13cd3cd](https://github.com/tjdav/coralite/commit/13cd3cd4ad17e299fd924060bf640a559d45b767))
+
+### 📚 Documentation
+
+- clarify state dictionary invalidation (i18n) ([9cc7ef0](https://github.com/tjdav/coralite/commit/9cc7ef0180dfd6b8bab0ba362e458d0a7e9ec020))
+- reposition READMEs around framework value (readme) ([57c8431](https://github.com/tjdav/coralite/commit/57c8431108d1eed537b8ac9ce136ad1af7c30907))
+- consolidate the performance recommendations ([df28c0c](https://github.com/tjdav/coralite/commit/df28c0c4e587bc28dd6c469d8ba14d881da6d64d))
+- document contentKey and shouldSkipRender (page) ([d05a351](https://github.com/tjdav/coralite/commit/d05a351935a2c657d292123006a93147f0c814a6))
+- update release changelog timeline [skip ci] (website) ([2e43f4b](https://github.com/tjdav/coralite/commit/2e43f4bc3da90578a7697f04b122eff16e42574b))
+
+### ♻️ Code Refactoring
+
+- name cache hooks by purpose (renderer) ([b66ed15](https://github.com/tjdav/coralite/commit/b66ed15d5e30e0eea60add8d5f96caa7292cdcc7))
+
+### 🔨 Other Changes
+
+- bench: add cold build profiling script ([a5d951f](https://github.com/tjdav/coralite/commit/a5d951f2b818f45189fc1b4c544c631770ce6143))
+- bench: sample cold builds repeatedly ([b8e154d](https://github.com/tjdav/coralite/commit/b8e154d970a3e463bf5a96ec49b67432907147e7))
+- bench: re-measure with frozen harness and provenance ([1e4a44d](https://github.com/tjdav/coralite/commit/1e4a44d4d5db283d5102bb63e0576fa37467e684))
+
+
 ## v1.5.0
 
 > Comparing `coralite-v1.4.0` to `HEAD`
