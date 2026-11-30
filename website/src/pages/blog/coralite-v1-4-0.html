@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.4.0 Released: What Changed in 1.4.0"
+    description="Coralite v1.4.0 trims client hydration payloads by deduplicating shared page state and dropping hydration entries for attributes-only static components, keeping…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-21"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.4.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.4.0 Released</h1>
+        <p class="subhead">Coralite v1.4.0 trims client hydration payloads by deduplicating shared page state and dropping hydration entries for attributes-only static components, keeping static output free of unnecessary runtime data. This release also publishes a machine-readable diagnostic catalogue via the package root and CLI, alongside targeted fixes for base evaluation, CSP inline styles, E301 auto-fixing, and client context types.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 21, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.4.0 shipped on November 21, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-4-0">changelog entry for v1.4.0</a>.</p>
+
+
+<h2 id="machine-readable-diagnostic-catalogue-coralite-diagnostics-cli">Machine-Readable Diagnostic Catalogue & `coralite diagnostics` CLI</h2>
+<p>Coralite publishes <code>DIAGNOSTIC_CATALOG</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/diagnostic-catalog.js">diagnostic-catalog.js</a> and re-exports it from <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/index.js">index.js</a>, providing a single source of truth for all 52 runtime diagnostic codes across <code>component</code>, <code>plugin</code>, <code>page</code>, <code>accessibility</code>, and <code>config</code> families. Each entry exposes <code>code</code>, <code>title</code>, <code>family</code>, <code>severity</code>, <code>fixable</code>, <code>fixActions</code> (when auto-fixable), <code>summary</code>, and <code>fix</code> guidance.</p>
+<ul>
+  <li>Adds the <code>coralite diagnostics</code> command in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/bin/coralite.js#L682-L752">coralite.js</a> with <code>--family</code>, <code>--severity</code>, <code>--fixable</code>, <code>--search</code>, and <code>--format</code> (<code>console</code> or <code>json</code>) flags for CI pipelines, editors, and agent tooling.</li>
+  <li>Enforces catalogue–runtime parity in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/diagnostic-catalog.spec.js">diagnostic-catalog.spec.js</a> by scanning <code>packages/coralite/lib</code> for emitted <code>CORALITE-*</code> codes, backed by CLI coverage in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/cli.spec.js#L418-L446">cli.spec.js</a>.</li>
+</ul>
+<code-block language="bash">
+npx coralite diagnostics
+
+npx coralite diagnostics --family plugin --fixable
+
+npx coralite diagnostics --search "client()" --format json
+</code-block>
+<code-block language="js">
+import { DIAGNOSTIC_CATALOG } from 'coralite'
+
+const autoFixableErrors = DIAGNOSTIC_CATALOG.filter(
+  (entry) =&gt; entry.severity === 'error' &amp;&amp; entry.fixable
+)
+
+for (const { code, title, fixActions } of autoFixableErrors) {
+  console.log(`${code}: ${title} (${fixActions.join(', ')})`)
+}
+</code-block>
+<h2 id="deduplicated-page-state-in-client-hydration-payloads">Deduplicated Page State in Client Hydration Payloads</h2>
+<p>Coralite now serializes a minimal page descriptor for client hydration, emits shared page state once through the page config, and prunes inherited page state from individual component entries. Hydrated components read shared page state at runtime, and attributes-only static components no longer generate hydration entries.</p>
+<p>> [!IMPORTANT]</p>
+<p>> <strong>Breaking Change:</strong> Client-side component state no longer exposes build-only page metadata (<code>page.file</code>, <code>page.script</code>, <code>page.blocks</code>, <code>routeSegments</code>, <code>enumeratedPaths</code>, and <code>has*</code> flags). Expose any required values explicitly through <code>server()</code> state.</p>
+<h2 id="bug-fixes-improvements">Bug Fixes & Improvements</h2>
+<h2 id="clean-base-evaluation-for-required-attributes">Clean Base Evaluation for Required Attributes</h2>
+<p>Components declaring <code>required: true</code> attributes previously emitted false missing-attribute warnings and threw errors in <code>getters</code> during base evaluation, forcing a static fallback registration. In <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/component-setup.js">component-setup.js</a>, Coralite now detects <code>context.session.buildId === 'base-evaluation'</code>, seeds missing required attributes with type-appropriate placeholders (<code>''</code> for <code>String</code>, <code>0</code> for <code>Number</code>, <code>false</code> for <code>Boolean</code>), and suppresses validation warnings. Page renders continue to validate and report missing required attributes normally, verified by new unit tests in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/attributes-validate.spec.js">attributes-validate.spec.js</a>.</p>
+<code-block language="html">
+&lt;template id="nav-link"&gt;
+  &lt;a href="{{ normalizedHref }}"&gt;&lt;slot&gt;&lt;/slot&gt;&lt;/a&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  export const attributes = {
+    href: { type: String, required: true }
+  }
+
+  export const getters = {
+    // Receives '' during base evaluation and the authored value on page render
+    normalizedHref: ({ state }) =&gt; state.href.replace(/\/+$/, '')
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="removal-of-undocumented-id-property-from-coraliteclientcontext">Removal of Undocumented `id` Property from `CoraliteClientContext`</h2>
+<p>Removes the unused <code>id</code> property from the <code>CoraliteClientContext</code> typedef in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/types/component.js#L150-L156">component.js</a>. The client runtime only injects <code>instanceId</code>, so generated TypeScript declarations now match runtime behavior and prevent accidental destructuring of an <code>undefined</code> property.</p>
+<p>Before:</p>
+<code-block language="html">
+&lt;template id="x-panel"&gt;
+  &lt;div ref="panel"&gt;&lt;slot&gt;&lt;/slot&gt;&lt;/div&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  export function client ({ id, refs }) {
+    refs('panel').dataset.instance = id
+  }
+&lt;/script&gt;
+</code-block>
+<p>After:</p>
+<code-block language="html">
+&lt;template id="x-panel"&gt;
+  &lt;div ref="panel"&gt;&lt;slot&gt;&lt;/slot&gt;&lt;/div&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  export function client ({ instanceId, refs }) {
+    refs('panel').dataset.instance = instanceId
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="e301-auto-fix-support-for-flat-exported-client-handlers">E301 Auto-Fix Support for Flat Exported `client` Handlers</h2>
+<p>The E301 dynamic-import fixer previously only matched legacy <code>defineComponent({ client })</code> wrappers, causing components using flat named exports to lose their static import while retaining an undefined reference. The fixer now detects both <code>defineComponent</code> and flat exported <code>client</code> function or arrow handlers, skips rewriting when neither exists, injects the awaited dynamic import (marking the handler <code>async</code> when required), and validates the result with unit tests covering both flat forms.</p>
+<h2 id="csp-inline-style-attribute-preservation-with-unsafe-inline">CSP Inline `style` Attribute Preservation with `'unsafe-inline'`</h2>
+<p>Because CSP hashes supersede <code>'unsafe-inline'</code>, appending style hashes alongside a configured <code>'unsafe-inline'</code> directive silently blocked authored inline <code>style</code> attributes. The renderer now skips appending style hashes when <code>style-src</code> allows <code>'unsafe-inline'</code>, while keeping hash-only enforcement intact when <code>'unsafe-inline'</code> is absent.</p>
+<h2 id="internal-changes">Internal Changes</h2>
+<h2 id="client-payload-size-benchmark-suite">Client Payload Size Benchmark Suite</h2>
+<p>Adds an internal benchmark suite that builds component-heavy static and dynamic pages to measure raw and gzipped HTML size, hydration payload size, generated JavaScript size, and per-instance hydration cost, wired into the benchmark runner, reporter, and regression thresholds.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-4-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

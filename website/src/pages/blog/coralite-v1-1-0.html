@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.1.0 Released: What Changed in 1.1.0"
+    description="Coralite 1.1.0 adds lazy dependency stylesheets, flat named page exports and declared page meta across 27 commits in one pull request."
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-06"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.1.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.1.0 Released</h1>
+        <p class="subhead">Coralite 1.1.0 adds lazy dependency stylesheets, flat named page exports and declared page meta across 27 commits in one pull request.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 6, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.1.0 shipped on November 6, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-1-0">changelog entry for v1.1.0</a>.</p>
+
+<p><strong>Summary:</strong> 27 commits, 1 pull request</p>
+<h2 id="features">✨ Features</h2>
+<ul>
+  <li>support lazy dependency stylesheets (component) (<a href="https://github.com/tjdav/coralite/commit/ef783e5a901884cedd31882d9d1423d6a4911f21">ef783e5</a>)</li>
+  <li>support meta as declared page state (page) (<a href="https://github.com/tjdav/coralite/commit/bfbeb3121d76c6d5664814f181e6a284f28586b4">bfbeb31</a>)</li>
+  <li>update SSR page tokens from marker map (page) (<a href="https://github.com/tjdav/coralite/commit/6e19269f58da3489864891d9e5fe940bde69b7b7">6e19269</a>)</li>
+  <li>support flat named exports (page) (<a href="https://github.com/tjdav/coralite/commit/779f6d9530130e1a149eea1aa6398d7f3c66aa22">779f6d9</a>)</li>
+  <li>detect Node built-in globals in client() (CORALITE-E304) (validator) (<a href="https://github.com/tjdav/coralite/commit/30578153e527ab7142b22702c08f8ba11cb4d7a2">3057815</a>)</li>
+</ul>
+<h2 id="bug-fixes">🐛 Bug Fixes</h2>
+<ul>
+  <li>resolve page tokens in slotted children during SSR (renderer) (<a href="https://github.com/tjdav/coralite/commit/d2141ec764ca73d5118f39b8969f5877c7a00f03">d2141ec</a>)</li>
+  <li>resolve CLI commands against source in development (cli) (<a href="https://github.com/tjdav/coralite/commit/758e09d85c48e494a5d7801d1184cdb77a1bdccc">758e09d</a>)</li>
+  <li>preserve getter deps when evaluation throws (signals) (<a href="https://github.com/tjdav/coralite/commit/293f4e62fbdbd8df71b0770a4fd7909c822a640d">293f4e6</a>)</li>
+  <li>re-resolve compiled binding nodes by marker (hydration) (<a href="https://github.com/tjdav/coralite/commit/df356f1c4c9b460d0b7acf2732244ff97bcb0d2a">df356f1</a>)</li>
+  <li>preserve getter deps across cached reads (signals) (<a href="https://github.com/tjdav/coralite/commit/5ea0d8246ceb019c1958b3f6bdf6ff43c0dad98c">5ea0d82</a>)</li>
+  <li>preserve getter deps in compiled updaters (hydration) (<a href="https://github.com/tjdav/coralite/commit/6cfba66917a6aab585abe1122f7cbaaf35753871">6cfba66</a>)</li>
+  <li>resolve bindings by stable markers (hydration) (<a href="https://github.com/tjdav/coralite/commit/ede9796f99d5117e32b1a45fd09f04bc3d192877">ede9796</a>)</li>
+  <li>add autoWrap and outletOnly config options (router) (<a href="https://github.com/tjdav/coralite/commit/b2ec92da444cc7387b8326facad4b52cd4a62e25">b2ec92d</a>)</li>
+  <li>expose isomorphic plugins via getOwnPropertyDescriptor in context proxies (hydration) (<a href="https://github.com/tjdav/coralite/commit/b88c6ce107cc20d85c425cd099a700ab44f8e342">b88c6ce</a>)</li>
+  <li>generalize Node globals handling to runtime surface & server regions (type-checker) (<a href="https://github.com/tjdav/coralite/commit/eed6fc69eb126fb8480b021b01953ebb25abf43f">eed6fc6</a>)</li>
+  <li>support Node globals in paths() and server() without TS2580/TS2591 errors (type-checker) (<a href="https://github.com/tjdav/coralite/commit/659e5767f43f24a28e6442ecadf58af72fe3da5b">659e576</a>)</li>
+  <li>resolve dynamic route parameters in dev and test server (cli) (<a href="https://github.com/tjdav/coralite/commit/9c4177fb175a90dc798e130dea8839b026c5f78e">9c4177f</a>)</li>
+  <li>skip testing hydration check for zero-JS static components (hydration) (<a href="https://github.com/tjdav/coralite/commit/63006df13fbcf3d895f81058cf05f2df05ebf93f">63006df</a>)</li>
+  <li>preserve existing window.<strong>coralite</strong> properties during setup (devtools) (<a href="https://github.com/tjdav/coralite/commit/e3faf1f23c0d30f22a168d15d5f3abc0e5c0e9c6">e3faf1f</a>)</li>
+  <li>retain attribute updaters by typing attributes in hydration map (compiler) (<a href="https://github.com/tjdav/coralite/commit/43470d943a8c4155d26fb60de555eb7f2f7efa42">43470d9</a>)</li>
+</ul>
+<h2 id="styles">🎨 Styles</h2>
+<ul>
+  <li>add blank lines between logical code blocks (element) (<a href="https://github.com/tjdav/coralite/commit/65a53cc0519a88aac56aa92d287a62611239f691">65a53cc</a>)</li>
+</ul>
+<h2 id="code-refactoring">♻️ Code Refactoring</h2>
+<ul>
+  <li>isolate page meta defaults per render (renderer) (<a href="https://github.com/tjdav/coralite/commit/92e3516708e5230a31d70bfb65689d935cc318de">92e3516</a>)</li>
+  <li>extract createIsoPluginProxy for getter contexts (hydration) (<a href="https://github.com/tjdav/coralite/commit/ecf199b7d5bfae648aadb48a8cc7ea2512c64271">ecf199b</a>)</li>
+</ul>
+<h2 id="tests">✅ Tests</h2>
+<ul>
+  <li>verify page meta render isolation (page) (<a href="https://github.com/tjdav/coralite/commit/5568356462d19714450d762756422abe0003cfe9">5568356</a>)</li>
+  <li>assert page meta defaults in server context (page) (<a href="https://github.com/tjdav/coralite/commit/1f243d435dd4176dce5ea7daeaad7da09d393a2a">1f243d4</a>)</li>
+  <li>cover compiled binding re-resolution in the browser (hydration) (<a href="https://github.com/tjdav/coralite/commit/74e6b352b11a774a933df9f26b2aa849a64c8410">74e6b35</a>)</li>
+</ul>
+<h2 id="other-changes">🔨 Other Changes</h2>
+<ul>
+  <li>Merge pull request #207 from tjdav/docs/p3-llms-agents-router (<a href="https://github.com/tjdav/coralite/pull/207">#207</a>) (<a href="https://github.com/tjdav/coralite/commit/0389c563406df6f9015586de4deaadde4db6873a">0389c56</a>)</li>
+</ul>
+<h2 id="pull-requests">🔗 Pull Requests</h2>
+<ul>
+  <li><a href="https://github.com/tjdav/coralite/pull/207">#207</a></li>
+</ul>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-1-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

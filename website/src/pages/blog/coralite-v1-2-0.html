@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.2.0 Released: What Changed in 1.2.0"
+    description="Coralite v1.2.0 establishes compile-time boolean and ARIA attribute reflection for static HTML pages, ensuring pre-rendered templates omit falsy attributes and…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-07"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.2.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.2.0 Released</h1>
+        <p class="subhead">Coralite v1.2.0 establishes compile-time boolean and ARIA attribute reflection for static HTML pages, ensuring pre-rendered templates omit falsy attributes and serialize valid ARIA states without runtime JavaScript overhead. This release also introduces semantic page composition and component reuse standards to agent scaffolding, while consolidating runtime globals under a unified namespace.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 7, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.2.0 shipped on November 7, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-2-0">changelog entry for v1.2.0</a>.</p>
+
+
+<h2 id="unified-boolean-and-aria-attribute-reflection-for-pages">Unified Boolean and ARIA Attribute Reflection for Pages</h2>
+<p>Pages now share identical attribute reflection semantics with components during static HTML rendering and dynamic client-side hydration. Single-token bindings (<code>{{ prop }}</code>) evaluate against HTML boolean specifications, ARIA state definitions, and custom element schemas rather than performing raw string interpolation. Pre-rendered HTML omits falsy boolean attributes entirely, eliminating invalid DOM states such as <code>disabled="false"</code> that native browsers interpret as active.</p>
+<ul>
+  <li><strong>Shared Reflection Engine</strong>: <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/tags.js#L104-L177"><code>lib/shared/tags.js</code></a> exports <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/tags.js#L104-L131"><code>resolveBooleanOrAriaAttribute()</code></a>, <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/tags.js#L133-L152"><code>applyAstBoundAttribute()</code></a> for build-time AST manipulation, and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/shared/tags.js#L154-L177"><code>applyDomBoundAttribute()</code></a> for client DOM updates.</li>
+  <li><strong>Static SSR Resolution</strong>: <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/renderer.js#L1573-L1615"><code>lib/server/renderer.js</code></a> evaluates single-token attribute bindings against custom element schemas and strips falsy boolean attributes (<code>false</code>, <code>null</code>, <code>undefined</code>, <code>0</code>, <code>''</code>) directly from the static AST output.</li>
+  <li><strong>ARIA Normalization</strong>: ARIA boolean states (<code>aria-expanded</code>, <code>aria-hidden</code>, <code>aria-checked</code>, <code>aria-pressed</code>) normalize truthy values to <code>"true"</code>, falsy values to <code>"false"</code>, and remove attributes when values resolve to <code>null</code> or <code>undefined</code>.</li>
+  <li><strong>Direct Client Updates</strong>: <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/client/page-runtime.js#L115-L125"><code>lib/client/page-runtime.js</code></a> replaces full-tree DOM crawling (<code>updateLegacyPageTokens</code>) with targeted DOM mutations, reducing hydration time and reactive flush overhead.</li>
+</ul>
+<p><strong>Page Definition (<code>src/pages/dashboard.html</code>)</strong></p>
+<code-block language="html">
+&lt;button
+  disabled="{{ isDisabled }}"
+  aria-expanded="{{ isExpanded }}"
+  aria-label="{{ label }}"&gt;
+  Toggle Panel
+&lt;/button&gt;
+&lt;ui-modal open="{{ isModalOpen }}"&gt;&lt;/ui-modal&gt;
+
+&lt;script type="module"&gt;
+  export const meta = {
+    isDisabled: false,
+    isExpanded: false,
+    label: null,
+    isModalOpen: false
+  }
+
+  export function client({ state }) {
+    // Dynamic mutations reflect directly to DOM attributes:
+    // state.isDisabled = true  -&gt; renders disabled=""
+    // state.isDisabled = false -&gt; removes disabled attribute
+  }
+&lt;/script&gt;
+</code-block>
+<p><strong>Rendered HTML & DOM Output</strong></p>
+<p>| Attribute Binding | State Value | Before (String Interpolation) | After (Unified Reflection) |</p>
+<p>| :--- | :--- | :--- | :--- |</p>
+<p>| <code>disabled="{{ isDisabled }}"</code> | <code>false</code> | <code>&lt;button disabled="false"&gt;</code> <em>(element disabled)</em> | <code>&lt;button&gt;</code> <em>(attribute removed)</em> |</p>
+<p>| <code>disabled="{{ isDisabled }}"</code> | <code>true</code> | <code>&lt;button disabled="true"&gt;</code> | <code>&lt;button disabled&gt;</code> <em>(boolean presence)</em> |</p>
+<p>| <code>aria-expanded="{{ isExpanded }}"</code> | <code>false</code> | <code>&lt;button aria-expanded="false"&gt;</code> | <code>&lt;button aria-expanded="false"&gt;</code> <em>(normalized)</em> |</p>
+<p>| <code>aria-label="{{ label }}"</code> | <code>null</code> | <code>&lt;button aria-label=""&gt;</code> | <code>&lt;button&gt;</code> <em>(attribute removed)</em> |</p>
+<p>| <code>open="{{ isModalOpen }}"</code> <em>(custom boolean)</em> | <code>false</code> | <code>&lt;ui-modal open="false"&gt;</code> | <code>&lt;ui-modal&gt;</code> <em>(attribute removed)</em> |</p>
+<h2 id="page-composition-and-component-reuse-rules-for-agent-scaffolding">Page Composition and Component Reuse Rules for Agent Scaffolding</h2>
+<p>Agent scaffolding generated by <code>coralite init-agent</code> now directs coding assistants to prioritize semantic HTML structures, deduplicate UI patterns, and adopt modern top-level named exports across <a href="https://github.com/tjdav/coralite/blob/main/AGENTS.md"><code>AGENTS.md</code></a>, <code>.cursorrules</code>, <code>.cursor/rules/coralite.mdc</code>, and <code>CLAUDE.md</code>.</p>
+<ul>
+  <li><strong>Modern Named Exports</strong>: Page guidelines standardize on <code>export function</code> (<code>paths</code>, <code>server</code>, <code>client</code>, <code>onError</code>) and <code>export const</code> (<code>meta</code>, <code>getters</code>, <code>style</code>, <code>provide</code>), deprecating <code>export default definePage({ ... })</code> to legacy compatibility mode.</li>
+  <li><strong>Semantic HTML First</strong>: Scaffolding rules prioritize standard semantic elements (<code>&lt;header&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;article&gt;</code>, <code>&lt;section&gt;</code>, <code>&lt;nav&gt;</code>) over arbitrary container <code>&lt;div&gt;</code> tags or redundant custom element wrappers for static content.</li>
+  <li><strong>Component Reuse & De-duplication</strong>: Guidelines instruct agents to inspect <code>src/components/</code> before generating new markup, preventing duplicate UI patterns across static pages.</li>
+  <li><strong>Slot Projection</strong>: Enforces explicit <code>&lt;slot&gt;</code> projection when nesting children inside reusable custom elements.</li>
+  <li><strong>CLI Test Verification</strong>: <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/cli.spec.js"><code>packages/coralite/tests/unit/lib/cli.spec.js</code></a> validates that agent configuration files output updated page export forms and composition guidelines.</li>
+</ul>
+<p><strong>Before: Legacy <code>definePage</code> and Duplicate Markup</strong></p>
+<code-block language="html">
+&lt;!-- src/pages/about.html --&gt;
+&lt;!-- Duplicating navigation markup instead of reusing components --&gt;
+&lt;div class="site-header"&gt;
+  &lt;div class="brand"&gt;My App&lt;/div&gt;
+  &lt;ul class="nav-links"&gt;
+    &lt;li&gt;&lt;a href="/"&gt;Home&lt;/a&gt;&lt;/li&gt;
+    &lt;li&gt;&lt;a href="/about"&gt;About&lt;/a&gt;&lt;/li&gt;
+  &lt;/ul&gt;
+&lt;/div&gt;
+
+&lt;div class="page-content"&gt;
+  &lt;h1&gt;About Us&lt;/h1&gt;
+  &lt;p&gt;Welcome to our application.&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;script type="module"&gt;
+  import { definePage } from 'coralite'
+
+  export default definePage({
+    getters: {
+      title: () =&gt; 'About Us'
+    },
+    async server ({ state }) {
+      state.loadedAt = Date.now()
+    }
+  })
+&lt;/script&gt;
+</code-block>
+<p><strong>After: Modern Named Exports and Component Composition</strong></p>
+<code-block language="html">
+&lt;!-- src/pages/about.html --&gt;
+&lt;header&gt;
+  &lt;!-- Reusing existing project custom element from src/components/site-header.html --&gt;
+  &lt;site-header&gt;&lt;/site-header&gt;
+&lt;/header&gt;
+
+&lt;main&gt;
+  &lt;!-- Standard semantic HTML for static structure and text --&gt;
+  &lt;article&gt;
+    &lt;h1&gt;About Us&lt;/h1&gt;
+    &lt;p&gt;Welcome to our application.&lt;/p&gt;
+  &lt;/article&gt;
+&lt;/main&gt;
+
+&lt;script type="module"&gt;
+  export const meta = {
+    title: 'About Us'
+  }
+
+  export async function server ({ state }) {
+    state.loadedAt = Date.now()
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="internal-changes">Internal Changes</h2>
+<h2 id="runtime-and-vm-global-namespace-consolidation">Runtime and VM Global Namespace Consolidation</h2>
+<p>Browser runtime globals and Node VM execution environments now reside under the single, non-enumerable <code>window.&lt;strong&gt;coralite&lt;/strong&gt;</code> and <code>globalThis.&lt;strong&gt;coralite&lt;/strong&gt;</code> namespaces. Structured sub-domains organize internal APIs across <code>config</code>, <code>state</code>, <code>dom</code>, <code>plugins</code> (such as <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/types/globals.js#L18"><code>window.&lt;strong&gt;coralite&lt;/strong&gt;.plugins.router</code></a>), <code>lifecycle</code> (<code>lifecycle.hydrated</code>), <code>devtools</code>, and <code>test</code>. Centralized definitions in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/types/globals.js"><code>packages/coralite/types/globals.js</code></a> and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/client/utils/runtime.js"><code>packages/coralite/lib/client/utils/runtime.js</code></a> prevent global namespace pollution and ensure deterministic runtime sandboxing.</p>
+<h2 id="documentation-and-agent-invariant-alignment">Documentation and Agent Invariant Alignment</h2>
+<p>Framework guides and <a href="https://github.com/tjdav/coralite/blob/main/AGENTS.md#L155">AGENTS.md</a> now codify the single global namespace rule as a strict invariant, prohibiting ad-hoc properties on <code>window</code> or <code>globalThis</code>. Documentation updates synchronize LLM full references and E2E testing guides with the consolidated testing (<code>window.&lt;strong&gt;coralite&lt;/strong&gt;.test</code>) and lifecycle settlement APIs.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-2-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

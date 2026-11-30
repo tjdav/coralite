@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.6.0 Released: What Changed in 1.6.0"
+    description="Coralite v1.6.0 accelerates static HTML builds with pre-render cache hooks, parsed page template reuse, and per-locale client config chunks. Progressive client…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-30"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.6.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.6.0 Released</h1>
+        <p class="subhead">Coralite v1.6.0 accelerates static HTML builds with pre-render cache hooks, parsed page template reuse, and per-locale client config chunks. Progressive client hydration also gains fast-path HTML skipping alongside fixes for production stylesheet injection, recursive `:host` CSS scoping, and incremental build caching.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 30, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.6.0 shipped on November 30, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-6-0">changelog entry for v1.6.0</a>.</p>
+
+
+<h2 id="pre-render-cache-hooks-contentkey-and-shouldskiprender">Pre-Render Cache Hooks (`contentKey` and `shouldSkipRender`)</h2>
+<p>Dynamic pages can now export <code>contentKey({ route, state })</code> to identify each compiled static HTML output and <code>shouldSkipRender({ route, page, previousContentKey })</code> to skip <code>server()</code>, HTML parsing, and component rendering before SSR runs. Across 2,000 dynamic pages, warm builds drop from 425.2ms to 109.8ms with zero <code>server()</code> calls, and single-record edits invoke <code>server()</code> once instead of 2,000 times.</p>
+<ul>
+  <li>Returning <code>true</code> from <code>shouldSkipRender()</code> reuses the cached output stored in the manifest; returning a non-boolean from <code>shouldSkipRender()</code> or a non-string/non-number from <code>contentKey()</code> raises <code>CORALITE-E404</code>.</li>
+  <li><code>cacheKey()</code> remains available as a deprecated alias for <code>contentKey()</code> so v1.5.0 pages continue working without modification.</li>
+</ul>
+<code-block language="html">
+&lt;main&gt;
+  &lt;h1&gt;{{ title }}&lt;/h1&gt;
+&lt;/main&gt;
+
+&lt;script type="module"&gt;
+  export function contentKey ({ route, state }) {
+    return `${route.params.id}:${state.revision}`
+  }
+
+  export function shouldSkipRender ({ route, previousContentKey }) {
+    return `${route.params.id}:${revisionFor(route.params.id)}` === previousContentKey
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="parsed-page-template-reuse">Parsed Page Template Reuse</h2>
+<p>Production builds previously cleared the parsed page root between dynamic outputs and re-ran <code>parseHTML</code> on every route. The renderer in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/renderer.js">renderer.js</a> now caches a pristine parsed template on each page item and clones it per output, dropping <code>parseHTML</code> calls for 2,000 dynamic outputs from 2,002 to 3 and reducing cold build time from ~686ms to ~560ms.</p>
+<h2 id="per-locale-client-config-chunks">Per-Locale Client Config Chunks</h2>
+<p>Opt-in <code>i18n</code> configuration strips each plugin's <code>client.config.locales</code> overrides from the shared client runtime and emits one hashed chunk per locale. Coralite resolves the active locale from <code>route.params.lang</code> or <code>route.params.locale</code> (falling back to <code>defaultLocale</code>), so a dictionary edit rebuilds only pages matching that locale while keeping the shared runtime chunk byte-identical.</p>
+<ul>
+  <li>In the two-locale benchmark, editing one locale dictionary drops rebuilt pages from 2 to 1.</li>
+  <li>Locale chunks partition plugin <code>client.config.locales</code> only; keep SSR template translations in page <code>server()</code> state via <code>messages[lang]</code> for per-locale page invalidation.</li>
+</ul>
+<code-block language="js">
+// coralite.config.js
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  i18n: {
+    locales: ['en', 'fr'],
+    defaultLocale: 'en'
+  }
+})
+</code-block>
+<code-block language="js">
+// src/plugins/i18n.js
+import { definePlugin } from 'coralite'
+
+export default definePlugin({
+  name: 'i18n',
+  client: {
+    config: {
+      locales: {
+        en: { welcome: 'Welcome' },
+        fr: { welcome: 'Bienvenue' }
+      }
+    },
+    init: ({ config }) =&gt; {
+      window.__coralite__.plugins.i18n = { dictionary: config }
+    }
+  }
+})
+</code-block>
+<h2 id="fast-path-client-html-processing-and-list-store-lookups">Fast-Path Client HTML Processing and List Store Lookups</h2>
+<p>For progressive client-side DOM updates, <code>formatCoraliteHTML</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/client/utils/inject.js">inject.js</a> now returns immediately when markup contains no template tokens, <code>ref</code> attributes, or <code>test</code> attributes, and the generated runtime skips custom-element tag scans when no registered tag appears. The lists plugin store also replaces <code>findIndex</code> + <code>getKey</code> scans with direct <code>indexOf</code> lookups for update, remove, swap, and re-add operations.</p>
+<ul>
+  <li>Keyed js-framework-benchmark script medians drop from 66.9ms to 26.4ms (<code>run1k</code>), 74.7ms to 35.7ms (<code>replace1k</code>), and 644ms to 266.6ms (<code>create10k</code>).</li>
+  <li><code>bind</code> reads an internal <code>values()</code> accessor instead of copying arrays through <code>all()</code>, while <code>all()</code> retains its defensive copy.</li>
+</ul>
+<h2 id="sharded-incremental-manifest-storage-experimental">Sharded Incremental Manifest Storage (Experimental)</h2>
+<p>Coralite adds <code>createManifestStore()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/utils/manifest-store.js">manifest-store.js</a> with a compact single-file default and optional hash-bucketed sharding via <code>build.manifestShards</code>. Existing single-file manifests migrate on the first sharded build without invalidating cache keys.</p>
+<ul>
+  <li>Compact single-file saves drop from 153.6ms to 104.5ms at 45,000 entries.</li>
+  <li>Manifest sharding carries an experimental label because current benchmarks show no speed advantage over the compact single file.</li>
+</ul>
+<h2 id="bug-fixes-improvements">Bug Fixes & Improvements</h2>
+<h2 id="source-keyed-template-invalidation-and-case-insensitive-attribute-checks">Source-Keyed Template Invalidation and Case-Insensitive Attribute Checks</h2>
+<p>The renderer in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/renderer.js#L1576-L1599">renderer.js</a> now stores the exact source string with <code>pageItem._parsedTemplate</code> and reuses the cached AST only when <code>cachedTemplate.content === content</code>, preventing stale HTML after source edits between builds. In <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/client/utils/inject.js#L177-L183">inject.js</a>, <code>formatCoraliteHTML</code> replaces case-sensitive <code>.includes()</code> checks with <code>!/ref/i.test(html)</code> and <code>!/test/i.test(html)</code> so uppercase and mixed-case attributes still receive instance scoping and <code>data-testid</code> stripping.</p>
+<code-block language="html">
+&lt;!-- Mixed-case attributes now match case-insensitively for ref scoping and data-testid stripping --&gt;
+&lt;button REF="submitBtn" DATA-TESTID="submit-action"&gt;Submit&lt;/button&gt;
+</code-block>
+<h2 id="production-externalstyles-configuration-precedence">Production `externalStyles` Configuration Precedence</h2>
+<p><code>coralite build</code> previously recomputed <code>externalStyles</code> from <code>config.styles.input</code> and ignored top-level <code>config.externalStyles</code> entries. <code>buildCommand</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/commands/build.js#L83-L88">build.js</a> now applies non-empty <code>config.externalStyles</code> first and falls back to <code>config.styles.input</code> otherwise.</p>
+<ul>
+  <li>Applying the stylesheet in the js-framework-benchmark comparison removes an unstyled paint confounder (<code>03&lt;em&gt;update10th1k&lt;/em&gt;x16</code> total drops from 111.2ms to 47.4ms and paint drops from 103.3ms to 39.9ms).</li>
+</ul>
+<code-block language="js">
+// coralite.config.js
+export default {
+  components: 'src/components',
+  pages: 'src/pages',
+  output: 'dist',
+  externalStyles: ['/css/currentStyle.css']
+}
+</code-block>
+<code-block language="html">
+&lt;link rel="stylesheet" href="/css/currentStyle.css"&gt;
+</code-block>
+<h2 id="recursive-host-rewriting-in-functional-pseudo-classes">Recursive `:host` Rewriting in Functional Pseudo-Classes</h2>
+<p>The scoped CSS compiler previously inspected only direct selector children for <code>:host</code> and <code>:host-context()</code>, leaving literal <code>:host</code> selectors inside <code>:not(:host([open]))</code>, <code>:is(:host([open]), :host(.pinned))</code>, and <code>:where(:host-context(.dark))</code>, which browsers drop in Light DOM. The transform now rewrites host pseudos recursively through functional pseudo-classes, preserves argument order when expanding parameterized <code>:host()</code>, and hoists nested rules containing a host selector out of their parent rule.</p>
+<h2 id="incremental-manifest-cleanup-cli-server-forwarding-and-cache-labels">Incremental Manifest Cleanup, CLI Server Forwarding, and Cache Labels</h2>
+<p>Several incremental build and CLI configuration edge cases now behave consistently across production, dev, and test runs.</p>
+<ul>
+  <li><code>createManifestStore().save()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/utils/manifest-store.js">manifest-store.js</a> deletes leftover shard directories when saving in single-file mode (<code>shards: 1</code>), preventing stale shard resurrection when switching back to sharded mode.</li>
+  <li>Dev and test servers in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/server.js">server.js</a> now forward <code>build.concurrency</code> (with top-level <code>concurrency</code> fallback), <code>build.manifestShards</code>, and <code>i18n</code> to <code>createCoralite()</code>.</li>
+  <li>Passing an <code>i18n</code> config object without <code>defaultLocale</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/create.js">create.js</a> now defaults <code>defaultLocale</code> to <code>'en'</code>.</li>
+  <li><code>coralite build</code> now labels unchanged build units as <code>cached</code>.</li>
+</ul>
+<code-block language="js">
+// coralite.config.js
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  build: {
+    concurrency: 8,
+    manifestShards: 16
+  },
+  i18n: {
+    locales: ['en', 'fr', 'de']
+  }
+})
+</code-block>
+<h2 id="internal-changes">Internal Changes</h2>
+<h2 id="build-performance-benchmarks-provenance-and-cold-build-profiling">Build Performance Benchmarks, Provenance, and Cold Build Profiling</h2>
+<p>The benchmark harness adds <code>07-build-performance</code> (measuring cold, warm, and one-record-change builds of 2,000 synthetic <code>paths()</code> records), repeated cold-build sampling, and a V8 CPU cold-build profiling script. The runner in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/benchmarks/runner.js">runner.js</a> now records a 12-character SHA-256 <code>suiteHash</code> and working-tree status (<code>dirty</code>, <code>dirtyEntries</code>) before each run, forwards <code>--iterations</code> with min–max spread columns across suites, and provides <code>--variant=legacy|current</code> for identical-harness comparisons.</p>
+<code-block language="bash">
+node packages/coralite/benchmarks/runner.js \
+  --suite=build-performance \
+  --variant=current \
+  --iterations=5 \
+  --task-id=incremental-check \
+  --phase=after \
+  --save
+</code-block>
+<code-block language="json">
+{
+  "taskId": "incremental-check",
+  "phase": "after",
+  "source": {
+    "suiteHash": "a1b2c3d4e5f6",
+    "dirty": false,
+    "dirtyEntries": 0
+  },
+  "results": {
+    "build-performance": {
+      "warm": {
+        "wallMs": 42.3,
+        "wallSpreadMs": 1.8
+      }
+    }
+  }
+}
+</code-block>
+<h2 id="documentation-and-readme-refinements">Documentation and README Refinements</h2>
+<p>Project READMEs now lead with deterministic fail-fast static builds, native Web Components, and measured benchmark data while updating plugin, slots, Hot CSS, and output directory documentation. Performance guides consolidate identical-fixture cold comparisons (494.4ms vs 511.5ms), clarify i18n state dictionary invalidation boundaries with regression tests, and update the website release changelog timeline.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-6-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
