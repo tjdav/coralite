@@ -64,18 +64,24 @@
       const store = lists.createStore({ key: 'id' })
       let selectedId = null
 
+      // Parse the row markup once, as the vanilla implementation does, so
+      // row creation does not run the HTML tokenizer on every insert.
+      const rowTemplate = document.createElement('template')
+      rowTemplate.innerHTML = '<tr><td class="col-md-1"></td><td class="col-md-4"><a class="lbl"></a></td><td class="col-md-1"><a><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></a></td><td class="col-md-6"></td></tr>'
+
       lists.bind({
         container: refs('tbody'),
         store,
         signal,
         key: (item) => item.id,
         create (item) {
-          const tr = document.createElement('tr')
+          const tr = rowTemplate.content.firstElementChild.cloneNode(true)
           tr.setAttribute('data-id', item.id)
           if (item.id === selectedId) {
             tr.className = 'danger'
           }
-          tr.innerHTML = `<td class="col-md-1">${item.id}</td><td class="col-md-4"><a class="lbl">${item.label}</a></td><td class="col-md-1"><a><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></a></td><td class="col-md-6"></td>`
+          tr.firstElementChild.textContent = item.id
+          tr.children[1].firstElementChild.textContent = item.label
           return tr
         },
         update (el, item) {

@@ -1,13 +1,15 @@
+import '../setup.js'
 import { describe, it, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { listsPlugin } from '../../../plugins/lists.js'
 
 describe('lists.createStore', () => {
   let createStore
+  let bind
 
   before(async () => {
     const phase1 = await listsPlugin.client.context({})
-    ;({ createStore } = phase1({}))
+    ;({ createStore, bind } = phase1({}))
   })
 
   it('keeps all() as a defensive copy', async () => {
@@ -59,5 +61,46 @@ describe('lists.createStore', () => {
       id: 1,
       label: 'new'
     }])
+  })
+
+  it('recreates elements when set() replaces items with the same keys', async () => {
+    const container = document.createElement('div')
+    const store = createStore({
+      initial: [{
+        id: 1,
+        label: 'a'
+      }, {
+        id: 2,
+        label: 'b'
+      }]
+    })
+    let createCalls = 0
+
+    bind({
+      container,
+      store,
+      create (item) {
+        createCalls++
+        const el = document.createElement('span')
+        el.textContent = item.label
+        return el
+      }
+    })
+
+    await new Promise(resolve => queueMicrotask(resolve))
+    assert.equal(createCalls, 2)
+    assert.deepEqual([...container.children].map(el => el.textContent), ['a', 'b'])
+
+    store.set([{
+      id: 1,
+      label: 'A'
+    }, {
+      id: 2,
+      label: 'B'
+    }])
+    await new Promise(resolve => queueMicrotask(resolve))
+
+    assert.equal(createCalls, 4)
+    assert.deepEqual([...container.children].map(el => el.textContent), ['A', 'B'])
   })
 })
