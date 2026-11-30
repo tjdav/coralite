@@ -20,6 +20,7 @@ website/.coralite/components
 website/.coralite/css
 packages/coralite/llms.txt
 packages/coralite/llms-full.txt
+website/data
 
 # Generated dirs
 dist
