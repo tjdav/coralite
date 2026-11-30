@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="864" viewBox="0 0 920 864" role="img" aria-label="Client-side performance in the js-framework-benchmark">
+<style>
+.title { font: 700 24px system-ui, sans-serif; fill: #0f172a }
+.subtitle { font: 13px system-ui, sans-serif; fill: #64748b }
+.section { font: 700 15px system-ui, sans-serif; fill: #0f172a }
+.label { font: 12px system-ui, sans-serif; fill: #334155 }
+.value { font: 12px system-ui, sans-serif; fill: #0f172a }
+.foot { font: 11px system-ui, sans-serif; fill: #94a3b8 }
+</style>
+<rect width="920" height="864" fill="#ffffff"/>
+<text x="60" y="42" class="title">Client-side performance in the js-framework-benchmark</text>
+<text x="60" y="64" class="subtitle">Coralite beats Lit, React and Svelte in all four scenarios; vanilla remains marginally faster.</text>
+<text x="60" y="96" class="section">01_run1k (total ms)</text>
+  <text x="60" y="125" class="label">coralite</text>
+  <rect x="200" y="112" width="275" height="18" rx="3" fill="#0d9488"/>
+  <text x="483" y="125" class="value">76.8</text>
+  <text x="60" y="151" class="label">vanillajs</text>
+  <rect x="200" y="138" width="263" height="18" rx="3" fill="#94a3b8"/>
+  <text x="471" y="151" class="value">73.4</text>
+  <text x="60" y="177" class="label">lit</text>
+  <rect x="200" y="164" width="297" height="18" rx="3" fill="#818cf8"/>
+  <text x="505" y="177" class="value">82.9</text>
+  <text x="60" y="203" class="label">react</text>
+  <rect x="200" y="190" width="312" height="18" rx="3" fill="#f59e0b"/>
+  <text x="520" y="203" class="value">87.1</text>
+  <text x="60" y="229" class="label">svelte</text>
+  <rect x="200" y="216" width="286" height="18" rx="3" fill="#ec4899"/>
+  <text x="494" y="229" class="value">80</text><text x="60" y="258" class="section">02_replace1k (total ms)</text>
+  <text x="60" y="287" class="label">coralite</text>
+  <rect x="200" y="274" width="278" height="18" rx="3" fill="#0d9488"/>
+  <text x="486" y="287" class="value">85.1</text>
+  <text x="60" y="313" class="label">vanillajs</text>
+  <rect x="200" y="300" width="265" height="18" rx="3" fill="#94a3b8"/>
+  <text x="473" y="313" class="value">81.3</text>
+  <text x="60" y="339" class="label">lit</text>
+  <rect x="200" y="326" width="309" height="18" rx="3" fill="#818cf8"/>
+  <text x="517" y="339" class="value">94.6</text>
+  <text x="60" y="365" class="label">react</text>
+  <rect x="200" y="352" width="328" height="18" rx="3" fill="#f59e0b"/>
+  <text x="536" y="365" class="value">100.4</text>
+  <text x="60" y="391" class="label">svelte</text>
+  <rect x="200" y="378" width="290" height="18" rx="3" fill="#ec4899"/>
+  <text x="498" y="391" class="value">89</text><text x="60" y="420" class="section">05_swap1k (total ms)</text>
+  <text x="60" y="449" class="label">coralite</text>
+  <rect x="200" y="436" width="42" height="18" rx="3" fill="#0d9488"/>
+  <text x="250" y="449" class="value">41.6</text>
+  <text x="60" y="475" class="label">vanillajs</text>
+  <rect x="200" y="462" width="40" height="18" rx="3" fill="#94a3b8"/>
+  <text x="248" y="475" class="value">39.8</text>
+  <text x="60" y="501" class="label">lit</text>
+  <rect x="200" y="488" width="50" height="18" rx="3" fill="#818cf8"/>
+  <text x="258" y="501" class="value">49.5</text>
+  <text x="60" y="527" class="label">react</text>
+  <rect x="200" y="514" width="345" height="18" rx="3" fill="#f59e0b"/>
+  <text x="553" y="527" class="value">343.2</text>
+  <text x="60" y="553" class="label">svelte</text>
+  <rect x="200" y="540" width="44" height="18" rx="3" fill="#ec4899"/>
+  <text x="252" y="553" class="value">43.6</text><text x="60" y="582" class="section">07_create10k (total ms)</text>
+  <text x="60" y="611" class="label">coralite</text>
+  <rect x="200" y="598" width="282" height="18" rx="3" fill="#0d9488"/>
+  <text x="490" y="611" class="value">856.1</text>
+  <text x="60" y="637" class="label">vanillajs</text>
+  <rect x="200" y="624" width="268" height="18" rx="3" fill="#94a3b8"/>
+  <text x="476" y="637" class="value">814.6</text>
+  <text x="60" y="663" class="label">lit</text>
+  <rect x="200" y="650" width="301" height="18" rx="3" fill="#818cf8"/>
+  <text x="509" y="663" class="value">914.4</text>
+  <text x="60" y="689" class="label">react</text>
+  <rect x="200" y="676" width="344" height="18" rx="3" fill="#f59e0b"/>
+  <text x="552" y="689" class="value">1045.5</text>
+  <text x="60" y="715" class="label">svelte</text>
+  <rect x="200" y="702" width="289" height="18" rx="3" fill="#ec4899"/>
+  <text x="497" y="715" class="value">876.6</text>
+<text x="60" y="850" class="foot">Source: benchmarks/results/ · lower is better · committed with clean-checkout provenance</text>
+</svg>
