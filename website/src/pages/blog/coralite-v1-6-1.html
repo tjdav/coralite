@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.6.1 Released: Correct List Replacement and Faster Client Rows"
+    description="Coralite v1.6.1 clears cached list elements on set() and makes client row creation four to five times faster in the framework benchmark."
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-11-30"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.6.1 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.6.1 Released</h1>
+        <p class="subhead">A small patch with a real correctness fix and a much faster client-side row path. See the <a href="/changelog/#coralite-v1-6-1">changelog entry for v1.6.1</a> for the complete list of changes.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">November 30, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.6.1 shipped on November 30, 2026. It fixes stale rows after a list replacement and removes a surprising amount of work from client-side row creation.</p>
+
+        <h2 id="correct-list-replacement">Correct list replacement</h2>
+        <p>The lists plugin caches the DOM element created for each keyed item. When <code>store.set()</code> replaced a list with a new dataset, that cache was not cleared. Items whose keys were reused kept their old elements, so new labels and data never appeared. Both the standard and windowed list bindings now clear the cache on <code>set()</code>, and a regression test covers repeated replacements.</p>
+
+        <h2 id="faster-client-rows">Faster client rows</h2>
+        <p>Our implementation in the js-framework-benchmark used to parse a fresh HTML string for every row. It now parses one template at startup and clones it for each insert, the same approach used by the vanilla implementation. Script time at 1,000 rows fell from <strong>26.1 ms to 5.1 ms</strong>, and at 10,000 rows from <strong>263.3 ms to 62.2 ms</strong>.</p>
+        <p>After the change, Coralite is faster than Lit, React and Svelte in all four representative scenarios and marginally behind vanilla. The full charts and the before/after result files are in the <a href="https://github.com/tjdav/coralite#benchmark-results">benchmark results section</a> of the README.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-6-1">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

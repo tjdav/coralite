@@ -1,13 +1,13 @@
 {
   "taskId": "bench-04-locale-chunks-after",
   "phase": "after",
-  "commit": "c660bd67",
+  "commit": "c6a4a8b7",
   "source": {
-    "suiteHash": "78f8a7744afa",
+    "suiteHash": "2cdfb30fc65d",
     "dirty": false,
     "dirtyEntries": 0
   },
-  "runAt": "2026-11-28T08:11:07.735Z",
+  "runAt": "2026-11-30T10:59:06.193Z",
   "machine": {
     "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
     "cores": 24,
@@ -17,10 +17,10 @@
   "results": {
     "locale-chunks": {
       "locales": {
-        "warmMs": 20.5,
-        "warmSpreadMs": 4.1,
-        "editMs": 20.1,
-        "editSpreadMs": 4.6,
+        "warmMs": 21.3,
+        "warmSpreadMs": 6.8,
+        "editMs": 19.9,
+        "editSpreadMs": 5,
         "renderedOnEdit": 1,
         "skippedOnEdit": 1,
         "runtimeChunkStable": true,

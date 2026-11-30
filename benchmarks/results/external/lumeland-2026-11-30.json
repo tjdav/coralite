@@ -1,0 +1,16 @@
+{
+  "adapter": "lumeland",
+  "timestamp": "2026-11-30T10:31:59.135Z",
+  "pages": 1000,
+  "runs": 10,
+  "results": [
+    {
+      "name": "coralite",
+      "seconds": 0.301
+    },
+    {
+      "name": "eleventy",
+      "seconds": 1.047
+    }
+  ]
+}

@@ -12,6 +12,18 @@ Coralite compiles HTML modules into static HTML at build time, then adds interac
 
 Start with the [package README](./packages/coralite) for the authoring model, or the [official documentation](https://coralite.dev/docs/guide/getting-started/).
 
+## Benchmark Results
+
+All figures are medians from committed runs on 30 November 2026. Lower is better.
+
+![Coralite build performance charts: warm 2,000-page builds, manifest writes and 1,000-page SSG builds](https://raw.githubusercontent.com/tjdav/coralite/main/docs/assets/build-performance.svg)
+
+Unchanged pages now skip SSR entirely: a warm 2,000-page build fell from **425.2 ms to 109.8 ms** and a single-record edit from 393.2 ms to 102.9 ms. Cold builds are unchanged (615.5 ms before, 630.7 ms after). Compact manifests cut write time from 153.6 ms to 104.5 ms and file size from 30.3 MB to 20.8 MB. In the SSG comparison, Coralite built 1,000 pages in 0.301 s versus Eleventy's 1.047 s. [Build results](./benchmarks/results/bench-01-build-performance-after.json) · [Manifest results](./benchmarks/results/bench-03-manifest-store-after.json) · [SSG comparison](./benchmarks/results/external/lumeland-2026-11-30.json)
+
+![Client-side performance in js-framework-benchmark across run1k, replace1k, swap1k and create10k](https://raw.githubusercontent.com/tjdav/coralite/main/docs/assets/client-performance.svg)
+
+After parsing one row template instead of re-parsing HTML per row, Coralite's script time at 1,000 rows fell from 26.1 ms to 5.1 ms and at 10,000 rows from 263.3 ms to 62.2 ms. Coralite now beats Lit, React and Svelte in all four scenarios and is marginally behind vanilla. [Before](./benchmarks/results/external/jfb-2026-11-30-before-fix.json) · [After](./benchmarks/results/external/jfb-2026-11-30.json)
+
 ---
 
 ## Monorepo Package Structure
