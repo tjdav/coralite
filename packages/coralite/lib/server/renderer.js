@@ -8,6 +8,7 @@ import {
   cleanKeys,
   cloneModuleInstance,
   cloneComponentInstance,
+  cloneNode,
   normalizeObjectFunctions,
   validateSerializable,
   normalizeStyleKey,
@@ -1574,7 +1575,30 @@ export function createRenderer ({
 
       pageItem.content = content
 
-      const elements = parseHTML(content, normalizedOptions.ignoreByAttribute, normalizedOptions.skipRenderByAttribute, handleError)
+      let elements
+      if (pageItem._parsedTemplate) {
+        const template = pageItem._parsedTemplate
+        const nodeMap = new Map()
+        const root = cloneNode(nodeMap, template.root, null)
+        const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
+        elements = {
+          root,
+          customElements: cloneList(template.customElements),
+          tempElements: cloneList(template.tempElements),
+          skipRenderElements: cloneList(template.skipRenderElements)
+        }
+      } else {
+        elements = parseHTML(content, normalizedOptions.ignoreByAttribute, normalizedOptions.skipRenderByAttribute, handleError)
+        const nodeMap = new Map()
+        const pristineRoot = cloneNode(nodeMap, elements.root, null)
+        const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
+        pageItem._parsedTemplate = {
+          root: pristineRoot,
+          customElements: cloneList(elements.customElements),
+          tempElements: cloneList(elements.tempElements),
+          skipRenderElements: cloneList(elements.skipRenderElements)
+        }
+      }
 
       extractPageScript(elements, {
         filePath: pageItem.path.pathname,
