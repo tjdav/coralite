@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.6.0
+
+> Comparing `create-coralite-v1.5.0` to `HEAD`
+
+**Summary:** 2 commits
+
+### 📚 Documentation
+
+- update release changelog timeline [skip ci] (website) ([2e43f4b](https://github.com/tjdav/coralite/commit/2e43f4bc3da90578a7697f04b122eff16e42574b))
+
+### 🔨 Other Changes
+
+- release(coralite): version 1.6.0 ([c3d2ba3](https://github.com/tjdav/coralite/commit/c3d2ba316a94953846ed7ac893aadc52634e66e5))
+
+
 ## v1.5.0
 
 > Comparing `create-coralite-v1.4.0` to `HEAD`
