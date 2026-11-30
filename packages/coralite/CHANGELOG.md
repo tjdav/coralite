@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.1
+
+> Comparing `coralite-v1.6.0` to `HEAD`
+
+**Summary:** 3 commits
+
+### 🐛 Bug Fixes
+
+- clear element map when store is replaced (lists) ([78604b3](https://github.com/tjdav/coralite/commit/78604b3bfca2b508cf3b4f76e5ba6124cd496f9f))
+
+### 📚 Documentation
+
+- add benchmark graphics and v1.6.1 release post ([21147d2](https://github.com/tjdav/coralite/commit/21147d2699c01c28e897a0204a9eb273adc209d9))
+- update release changelog timeline [skip ci] (website) ([0d0fa31](https://github.com/tjdav/coralite/commit/0d0fa31f82b0c36c72e1cf0e6508a7e9cad58809))
+
+
 ## v1.6.0
 
 > Comparing `coralite-v1.5.0` to `HEAD`
