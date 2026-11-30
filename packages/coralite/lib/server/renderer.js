@@ -1576,16 +1576,15 @@ export function createRenderer ({
       pageItem.content = content
 
       let elements
-      if (pageItem._parsedTemplate) {
-        const template = pageItem._parsedTemplate
+      const cachedTemplate = pageItem._parsedTemplate
+      if (cachedTemplate && cachedTemplate.content === content) {
         const nodeMap = new Map()
-        const root = cloneNode(nodeMap, template.root, null)
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
         elements = {
-          root,
-          customElements: cloneList(template.customElements),
-          tempElements: cloneList(template.tempElements),
-          skipRenderElements: cloneList(template.skipRenderElements)
+          root: cloneNode(nodeMap, cachedTemplate.root, null),
+          customElements: cloneList(cachedTemplate.customElements),
+          tempElements: cloneList(cachedTemplate.tempElements),
+          skipRenderElements: cloneList(cachedTemplate.skipRenderElements)
         }
       } else {
         elements = parseHTML(content, normalizedOptions.ignoreByAttribute, normalizedOptions.skipRenderByAttribute, handleError)
@@ -1593,6 +1592,7 @@ export function createRenderer ({
         const pristineRoot = cloneNode(nodeMap, elements.root, null)
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
         pageItem._parsedTemplate = {
+          content,
           root: pristineRoot,
           customElements: cloneList(elements.customElements),
           tempElements: cloneList(elements.tempElements),

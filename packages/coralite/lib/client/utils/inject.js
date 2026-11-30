@@ -177,7 +177,7 @@ export function formatCoraliteHTML (html, instanceId, shouldStripTestId = false)
     return html
   }
 
-  if (!html.includes('{{') && !html.includes('ref') && !html.includes('test')) {
+  if (!html.includes('{{') && !/ref/i.test(html) && !/test/i.test(html)) {
     return html
   }
 
