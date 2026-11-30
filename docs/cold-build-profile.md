@@ -1,58 +1,48 @@
 # Cold build: single-process profile
 
-This report records a profile of a 2,000-page cold build on the current framework (commit `a5d951f2`, clean tree, suite/script fingerprint `76734466605d`). Raw data: `benchmarks/results/cold-build-profile.json`. Reproduce with:
+This report profiles a 2,000-page cold build and records the single-process optimisation that came out of it. Raw data: `benchmarks/results/cold-build-profile.json`. Reproduce with:
 
 ```sh
 node --conditions=development --experimental-vm-modules ./packages/coralite/benchmarks/scripts/profile-cold.js
 ```
 
-## Phase timings
+The final run was captured from a clean checkout at commit `68f74d1f` (`dirty: false`, script fingerprint `76734466605d`).
 
-| Phase | Time | Share |
+## Phase timings, before and after
+
+| Phase | Before | After |
 | --- | ---: | ---: |
-| `createCoralite()` — component base evaluation, page discovery, `paths()` | 63.0 ms | 9% |
-| `app.build()` — compileComponents, rendering, manifest | 633.0 ms | 91% |
-| CLI-style asset/page writes | 0.6 ms | negligible |
-| **Total** | **696.5 ms** | 100% |
+| `createCoralite()` — base evaluation, discovery, `paths()` | 63.0 ms | 59.5 ms |
+| `app.build()` — compileComponents, rendering, manifest | 633.0 ms | **539.0 ms** |
+| CLI-style asset/page writes | 0.6 ms | 0.6 ms |
+| **Total** | **696.5 ms** | **599.0 ms** |
 
 The cold build is overwhelmingly inside `app.build()`. Page discovery and `paths()` evaluation are not the bottleneck in a single process — that cost only multiplies when each child process repeats it.
 
-## CPU profile hotspots (self time, sampled)
+## Measuring the candidates
 
-| Symbol | Approx. ms |
-| --- | ---: |
-| `_renderSinglePage` | 49.9 |
-| `(program)` | 32.3 |
-| `compileSourceTextModule` | 26.4 |
-| `(idle)` | 26.4 |
-| `(garbage collector)` | 22.5 |
-| `wrapSafe` / module loader | 17.6 |
-| `wrapped` (plugin hooks) | 17.6 |
-| `#getOrCreateModuleJobAfterResolve` | 10.8 |
-| AST walk (`visitNode`, `c`, `skipThrough`) | ~29 |
-| `stableSerialize` | 8.8 |
+Temporary counters were added to the three plausible costs and then removed. On the same 2,000-page fixture:
 
-Caveats: the CPU profile adds overhead and its sampled times are not additive with the phase timings; `(program)`, `(idle)` and GC account for roughly 80 ms of the ~690 ms profile. One run, no repeated sampling, so differences under ~10 ms are not meaningful.
+| Candidate | Calls before | Time before | After the fix |
+| --- | ---: | ---: | ---: |
+| `parseHTML` | 2,002 | 66.4 ms | **3 calls / 0.4 ms** |
+| `createPageCacheKey` (incl. `stableSerialize`) | 2,000 | 26.8 ms | ~26 ms (unchanged) |
+| testing-plugin `traverseAndAddTestId` | 2,005 | 8.6 ms | unchanged |
 
-## Interpretation
+`parseHTML` was clearly the largest single avoidable cost.
 
-There is no single dominant avoidable phase. The largest actionable self-time is the page renderer itself, which is the work the build exists to do. The rest is spread across:
+## The fix
 
-- module compilation and loading (~65 ms) — per module source, not per output;
-- plugin hook dispatch (~18 ms);
-- AST traversal (~29 ms) and state serialization (~9 ms);
-- GC and runtime overhead (~80 ms).
+Production builds deliberately null the parsed page root so `onPageSet` can run for every enumerated output. That also forced `parseHTML` to re-parse the same page source for every output. The renderer now caches a **pristine deep clone** of the parsed template on the page item, and clones it per render before `onPageSet` and token interpolation run.
 
-This explains why the four-process prototype only reached **1.32×** on this workload: sharding parallelises the render work but duplicates module loading, discovery and GC in every child. It also explains why a single-process micro-optimisation is unlikely to be a large win.
+Caching a live tree is incorrect: the first render mutates it (script extraction, token markers), so the second render would see stale state. The pristine clone avoids that; the existing incremental and locale tests pin the per-output isolation.
+
+After the fix, the remaining CPU hotspots are distributed: `(program)` 30.8 ms, `_renderSinglePage` 28.9 ms, module compilation 25.1 ms, `cloneNode` 19.3 ms, GC/idle ~36 ms. No single remaining phase dominates.
 
 ## Recommendation
 
-1. **Do not implement the full CLI process-sharding orchestrator.** The prototype result (#292) is a best-case, dynamic-only measurement; the framework changes required — parent-owned hooks, manifest merge, dist lifecycle, deterministic page tokens — are large relative to a 1.32× cold-build gain.
-2. **Treat cold build as an accepted cost** for now. The high-return work has already landed: warm builds are ~4× faster, manifest writes ~1.5× faster, and the client `processHTML` fast path cut JFB script time by ~2.5×.
-3. If further cold-build work is wanted, the only plausible low-risk targets are micro-costs with small expected payoff:
-   - verify whether the testing plugin traverses ASTs in production when no `data-testid` attributes exist (`traverseAndAddTestId` appeared in an earlier sample but not the clean top 15);
-   - reduce allocations in `stableSerialize` / state snapshots for large page state;
-   - collapse duplicate AST walks in the render path.
-   None of these is expected to exceed ~10% on this fixture; each needs its own measurement before adoption.
+- **Do not implement the full CLI process-sharding orchestrator.** The prototype measured 1.32× on a best-case dynamic-only fixture, while parent-owned hooks, manifest merge and dist lifecycle are large changes. This single-process fix delivered a similar ~15% cold-build reduction without those risks.
+- Cold build remains the least optimised path, but the high-return work is already landed: warm builds ~4× faster, compact manifest writes ~1.5× faster, and the client `processHTML` fast path cut JFB script time by ~2.5×.
+- If further cold-build work is wanted, measure again before acting. The next candidates are module compilation/loading and `cloneNode` cost, both smaller than the parse cost removed here.
 
-No framework code was changed for this investigation.
+No temporary instrumentation remains in the shipped code.
