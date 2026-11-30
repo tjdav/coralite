@@ -1419,6 +1419,11 @@ export const listsPlugin = definePlugin({
                 break
               }
 
+              case 'set': {
+                elementMap.clear()
+                break
+              }
+
               case 'clear': {
                 anchor = null
                 measurements.clear()
@@ -1711,7 +1716,7 @@ export const listsPlugin = definePlugin({
 
           if (groupBy) {
             for (const change of changes) {
-              if (change.type === 'clear') {
+              if (change.type === 'clear' || change.type === 'set') {
                 elementMap.clear()
               }
             }
@@ -1802,7 +1807,7 @@ export const listsPlugin = definePlugin({
                 case 'set':
                 case 'clear':
                 default: {
-                  if (change.type === 'clear') {
+                  if (change.type === 'clear' || change.type === 'set') {
                     elementMap.clear()
                   }
                   renderAll()
