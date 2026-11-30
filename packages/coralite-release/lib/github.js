@@ -126,12 +126,14 @@ export function extractChangelogSection (changelogContent, version) {
 }
 
 /**
- * Strips a redundant leading heading (e.g. "# coralite v1.0.0", "## coralite v1.0.0", or top-level "# Title")
- * from release notes markdown so that duplicate headings are not displayed when the title is already entered.
+ * Strips redundant headings from release notes markdown so that a title already
+ * entered in the release form is not repeated in the body. All H1 headings and
+ * H2/H3 headings that repeat the package name or version are removed; content
+ * inside fenced code blocks is left untouched.
  * @param {string} markdown - Release notes markdown text
  * @param {string} [version] - Version string (e.g. "1.0.0" or "v1.0.0")
  * @param {string} [packageName] - Package name (e.g. "coralite" or "create-coralite")
- * @returns {string} Cleaned markdown without leading duplicate heading
+ * @returns {string} Cleaned markdown without duplicate headings
  */
 export function stripLeadingHeading (markdown, version = '', packageName = '') {
   if (!markdown || typeof markdown !== 'string') {
@@ -153,29 +155,73 @@ export function stripLeadingHeading (markdown, version = '', packageName = '') {
     }
 
     const line = lines[startIndex].trim()
+    const matchesTitle = isTitleHeading(line, cleanVer, pkg)
 
-    // Strip top-level H1 heading (# Title)
-    if (line.startsWith('# ')) {
+    if (matchesTitle) {
       startIndex++
       continue
-    }
-
-    // Strip H2 heading if it matches the package name or version
-    if (line.startsWith('## ')) {
-      const headingText = line.slice(3).trim().toLowerCase()
-      const matchesVer = cleanVer && (headingText === `v${cleanVer}` || headingText === cleanVer || headingText.includes(cleanVer))
-      const matchesPkg = pkg && (headingText === pkg || headingText.includes(pkg))
-
-      if (matchesVer || matchesPkg) {
-        startIndex++
-        continue
-      }
     }
 
     break
   }
 
-  return lines.slice(startIndex).join('\n')
+  const kept = []
+  let fence = null
+  for (const line of lines.slice(startIndex)) {
+    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line)
+    if (fenceMatch) {
+      const marker = fenceMatch[1][0]
+      if (!fence) {
+        fence = marker
+      } else if (marker === fence) {
+        fence = null
+      }
+      kept.push(line)
+      continue
+    }
+
+    if (!fence && isTitleHeading(line, cleanVer, pkg)) {
+      continue
+    }
+
+    kept.push(line)
+  }
+
+  return kept.join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+/**
+ * Checks whether a markdown heading duplicates the release title.
+ *
+ * @param {string} line - Markdown line.
+ * @param {string} cleanVer - Normalized version.
+ * @param {string} pkg - Normalized package name.
+ * @returns {boolean} True when the line is a duplicate title heading.
+ */
+function isTitleHeading (line, cleanVer, pkg) {
+  const trimmed = line.trim()
+  if (!/^#/.test(trimmed)) {
+    return false
+  }
+
+  const h1 = /^#(?!#)\s*/.exec(trimmed)
+  if (h1) {
+    return true
+  }
+
+  const h2h3 = /^#{2,3}(?!#)\s*(.*)$/.exec(trimmed)
+  if (!h2h3) {
+    return false
+  }
+
+  const headingText = h2h3[1].trim().toLowerCase()
+  if (!headingText) {
+    return false
+  }
+
+  const matchesVer = cleanVer && (headingText === `v${cleanVer}` || headingText === cleanVer || headingText.includes(cleanVer))
+  const matchesPkg = pkg && (headingText === pkg || headingText.includes(pkg))
+  return Boolean(matchesVer || matchesPkg)
 }
 
 /**

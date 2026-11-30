@@ -321,6 +321,16 @@ describe('GitHub release helper & changelog extraction', () => {
       assert.strictEqual(stripLeadingHeading(md, '1.0.0', 'coralite'), '## Release Overview\nText')
     })
 
+    it('strips duplicate headings that appear after an intro paragraph', () => {
+      const md = '> Announcement\n\n# Coralite v1.0.0\n\n## Release Overview\nText\n\n### coralite v1.0.0\nMore text.'
+      assert.strictEqual(stripLeadingHeading(md, '1.0.0', 'coralite'), '> Announcement\n\n## Release Overview\nText\n\nMore text.')
+    })
+
+    it('preserves hash-prefixed lines inside fenced code blocks', () => {
+      const md = '# coralite v1.0.0\n\n```bash\n# install\nnpm install coralite\n```\n\n## Release Overview'
+      assert.strictEqual(stripLeadingHeading(md, '1.0.0', 'coralite'), '```bash\n# install\nnpm install coralite\n```\n\n## Release Overview')
+    })
+
     it('preserves ## Release Overview and content headings', () => {
       const md = '## Release Overview\nThis is the overview.'
       assert.strictEqual(stripLeadingHeading(md, '1.0.0', 'coralite'), '## Release Overview\nThis is the overview.')
