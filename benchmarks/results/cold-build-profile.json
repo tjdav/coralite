@@ -1,11 +1,11 @@
 {
   "taskId": "cold-build-profile",
-  "commit": "a5d951f2",
+  "commit": "68f74d1f",
   "source": {
     "scriptHash": "76734466605d",
     "dirty": false
   },
-  "runAt": "2026-11-30T07:00:29.774Z",
+  "runAt": "2026-11-30T07:24:27.347Z",
   "machine": {
     "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
     "cores": 24,
@@ -15,141 +15,141 @@
     "rows": 2000
   },
   "timings": {
-    "createMs": 63,
-    "buildMs": 633,
+    "createMs": 59.5,
+    "buildMs": 539,
     "writeMs": 0.6,
-    "totalMs": 696.5,
+    "totalMs": 599,
     "pages": 2002,
     "outputFiles": 4
   },
   "profile": {
-    "totalSamples": 706,
-    "totalMs": 690.1,
+    "totalSamples": 601,
+    "totalMs": 579.1,
     "hotspots": [
       {
-        "symbol": "_renderSinglePage @ renderer.js",
-        "samples": 51,
-        "approxMs": 49.9
+        "symbol": "(program) @ (native)",
+        "samples": 32,
+        "approxMs": 30.8
       },
       {
-        "symbol": "(program) @ (native)",
-        "samples": 33,
-        "approxMs": 32.3
+        "symbol": "_renderSinglePage @ renderer.js",
+        "samples": 30,
+        "approxMs": 28.9
       },
       {
         "symbol": "compileSourceTextModule @ utils",
-        "samples": 27,
-        "approxMs": 26.4
+        "samples": 26,
+        "approxMs": 25.1
       },
       {
         "symbol": "(idle) @ (native)",
-        "samples": 27,
-        "approxMs": 26.4
+        "samples": 21,
+        "approxMs": 20.2
+      },
+      {
+        "symbol": "cloneNode @ core.js",
+        "samples": 20,
+        "approxMs": 19.3
       },
       {
         "symbol": "(garbage collector) @ (native)",
-        "samples": 23,
-        "approxMs": 22.5
+        "samples": 18,
+        "approxMs": 17.3
       },
       {
         "symbol": "wrapSafe @ loader",
-        "samples": 18,
-        "approxMs": 17.6
+        "samples": 13,
+        "approxMs": 12.5
       },
       {
-        "symbol": "wrapped @ plugin-setup.js",
-        "samples": 18,
-        "approxMs": 17.6
+        "symbol": "importDynamicSpecifier @ compiler.js",
+        "samples": 13,
+        "approxMs": 12.5
       },
       {
-        "symbol": "#getOrCreateModuleJobAfterResolve @ loader",
+        "symbol": "(anonymous) @ loader",
+        "samples": 12,
+        "approxMs": 11.6
+      },
+      {
+        "symbol": "(anonymous) @ renderer.js",
         "samples": 11,
-        "approxMs": 10.8
+        "approxMs": 10.6
       },
       {
-        "symbol": "visitNode @ walk.mjs",
-        "samples": 11,
-        "approxMs": 10.8
-      },
-      {
-        "symbol": "c @ walk.mjs",
-        "samples": 10,
-        "approxMs": 9.8
-      },
-      {
-        "symbol": "skipThrough @ walk.mjs",
-        "samples": 10,
-        "approxMs": 9.8
-      },
-      {
-        "symbol": "read @ (native)",
+        "symbol": "build @ renderer.js",
         "samples": 9,
-        "approxMs": 8.8
-      },
-      {
-        "symbol": "resolveSync @ loader",
-        "samples": 9,
-        "approxMs": 8.8
-      },
-      {
-        "symbol": "openFileHandle @ (native)",
-        "samples": 9,
-        "approxMs": 8.8
+        "approxMs": 8.7
       },
       {
         "symbol": "stableSerialize @ cache-key.js",
         "samples": 9,
-        "approxMs": 8.8
+        "approxMs": 8.7
       },
       {
-        "symbol": "onclosetag @ Parser.js",
+        "symbol": "wrapped @ plugin-setup.js",
+        "samples": 9,
+        "approxMs": 8.7
+      },
+      {
+        "symbol": "pp.nextToken @ acorn.mjs",
         "samples": 8,
-        "approxMs": 7.8
+        "approxMs": 7.7
       },
       {
-        "symbol": "importDynamicSpecifier @ compiler.js",
-        "samples": 8,
-        "approxMs": 7.8
-      },
-      {
-        "symbol": "triggerPluginHook @ hooks.js",
+        "symbol": "resolveSync @ loader",
         "samples": 7,
-        "approxMs": 6.8
+        "approxMs": 6.7
       },
       {
-        "symbol": "build @ renderer.js",
+        "symbol": "openFileHandle @ (native)",
         "samples": 7,
-        "approxMs": 6.8
+        "approxMs": 6.7
       },
       {
-        "symbol": "internalModuleStat @ (native)",
-        "samples": 6,
-        "approxMs": 5.9
+        "symbol": "server @ (native)",
+        "samples": 7,
+        "approxMs": 6.7
+      },
+      {
+        "symbol": "traverseAndAddTestId @ testing.js",
+        "samples": 7,
+        "approxMs": 6.7
       },
       {
         "symbol": "open @ promises",
+        "samples": 7,
+        "approxMs": 6.7
+      },
+      {
+        "symbol": "fstat @ (native)",
+        "samples": 7,
+        "approxMs": 6.7
+      },
+      {
+        "symbol": "realpathSync @ node:fs",
         "samples": 6,
-        "approxMs": 5.9
+        "approxMs": 5.8
       },
       {
         "symbol": "(anonymous) @ build-table.js",
         "samples": 6,
-        "approxMs": 5.9
+        "approxMs": 5.8
       },
       {
-        "symbol": "server @ (native)",
+        "symbol": "close @ (native)",
         "samples": 6,
-        "approxMs": 5.9
+        "approxMs": 5.8
       },
       {
-        "symbol": "traverseAndAddTestId @ testing.js",
-        "samples": 6,
-        "approxMs": 5.9
-      },
-      {
-        "symbol": "(anonymous) @ loader",
+        "symbol": "#getOrCreateModuleJobAfterResolve @ loader",
         "samples": 5,
-        "approxMs": 4.9
+        "approxMs": 4.8
+      },
+      {
+        "symbol": "read @ (native)",
+        "samples": 5,
+        "approxMs": 4.8
       }
     ]
   }
