@@ -268,11 +268,44 @@ export const routerPlugin = definePlugin({
         }
       }
 
+      function getSingleOutletSlot (container) {
+        if (!container || !container.childNodes) {
+          return null
+        }
+        let slotNode = null
+        const children = container.childNodes
+        for (let i = 0; i < children.length; i++) {
+          const node = children[i]
+          if (!node) {
+            continue
+          }
+          if (node.nodeType === 8) {
+            continue
+          }
+          if (node.nodeType === 3 && (!node.textContent || node.textContent.trim().length === 0)) {
+            continue
+          }
+          if (node.nodeType === 1 && node.nodeName === 'SLOT' && !slotNode) {
+            slotNode = node
+            continue
+          }
+          return null
+        }
+        return slotNode
+      }
+
       async function performSwap (outlet, newOutlet, doc, signal) {
         if (signal && signal.aborted) {
           return false
         }
-        outlet.replaceChildren(...newOutlet.childNodes)
+        const liveSlot = getSingleOutletSlot(outlet)
+        const incomingSlot = getSingleOutletSlot(newOutlet)
+        const swapTarget = liveSlot || outlet
+        const sourceContainer = incomingSlot || newOutlet
+        if (liveSlot && typeof liveSlot.removeAttribute === 'function' && liveSlot.hasAttribute?.('data-coralite-fallback')) {
+          liveSlot.removeAttribute('data-coralite-fallback')
+        }
+        swapTarget.replaceChildren(...sourceContainer.childNodes)
         updateHead(doc)
         return true
       }

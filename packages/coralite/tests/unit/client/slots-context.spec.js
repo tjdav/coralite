@@ -525,4 +525,85 @@ describe('Isomorphic slots Helper Context ({ slots })', () => {
       console.warn = originalWarn
     }
   })
+
+  it('refreshes binding marker cache when hydrationMap slot is detached and skips disconnected targetSlot in _reconcileLightDOM', () => {
+    const warnings = []
+    const originalWarn = console.warn
+    console.warn = (...args) => {
+      warnings.push(args.join(' '))
+    }
+
+    try {
+      const options = {
+        componentId: 'test-hydration-slot-detached',
+        hydrationMap: {
+          version: 2,
+          texts: [],
+          attributes: [],
+          refs: [],
+          slots: [{
+            id: 's0',
+            name: 'default',
+            path: [0]
+          }],
+          requiredTokens: [],
+          tokenBindings: {}
+        }
+      }
+
+      const ElementClass = createCoraliteClass(options)
+      const testTag = 'test-hydration-slot-detached'
+      if (!customElements.get(testTag)) {
+        customElements.define(testTag, ElementClass)
+      }
+
+      const el = document.createElement(testTag)
+      el.setAttribute('data-cid', `${testTag}-0`)
+
+      const oldSlot = document.createElement('slot')
+      oldSlot.setAttribute('data-coralite-bind', 's0')
+      oldSlot.setAttribute('data-coralite-owner', `${testTag}-0`)
+      oldSlot.setAttribute('data-coralite-bind-owner', `${testTag}-0`)
+      const oldHeading = document.createElement('h1')
+      oldHeading.textContent = 'Page 1'
+      oldSlot.appendChild(oldHeading)
+      el.appendChild(oldSlot)
+
+      document.body.appendChild(el)
+
+      const initialSlots = el._getOwnSlots()
+      assert.equal(initialSlots.length, 1)
+      assertSame(initialSlots[0], oldSlot)
+
+      const replacementSlot = document.createElement('slot')
+      replacementSlot.setAttribute('data-coralite-bind', 's0')
+      replacementSlot.setAttribute('data-coralite-owner', `${testTag}-other`)
+      replacementSlot.setAttribute('data-coralite-bind-owner', `${testTag}-other`)
+      const newHeading = document.createElement('h1')
+      newHeading.textContent = 'Page 2'
+      replacementSlot.appendChild(newHeading)
+
+      el.replaceChildren(replacementSlot)
+      assert.equal(oldSlot.isConnected, false)
+
+      el._reconcileLightDOM()
+
+      assert.equal(el._getOwnSlots().length, 0)
+      assert.equal(replacementSlot.isConnected, true)
+      assertSame(replacementSlot.parentNode, el)
+      assertSame(newHeading.parentNode, replacementSlot)
+      assert.equal(oldSlot.childNodes.length, 1)
+
+      el._getOwnSlots = () => [oldSlot]
+      const extraChild = document.createElement('p')
+      extraChild.textContent = 'Live paragraph'
+      el.appendChild(extraChild)
+      el._reconcileLightDOM()
+
+      assert.equal(extraChild.isConnected, true)
+      assertSame(extraChild.parentNode, el)
+    } finally {
+      console.warn = originalWarn
+    }
+  })
 })
