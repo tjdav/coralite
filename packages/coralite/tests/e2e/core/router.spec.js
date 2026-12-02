@@ -168,4 +168,84 @@ test.describe('SPA Router', () => {
     await expect(page).toHaveURL('/about')
     await expect(page.locator('#page-title')).toHaveText('About Page')
   })
+
+  test('router-outlet supports multiple consecutive SPA navigations without losing content or slot identity', async ({ page }) => {
+    const consoleErrors = []
+    const staleWarnings = []
+    page.on('console', msg => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text())
+      } else if (msg.type() === 'warning' && msg.text().includes('Stale slot cache detected')) {
+        staleWarnings.push(msg.text())
+      }
+    })
+
+    await page.evaluate(() => {
+      window.__initialOutletSlot = document.querySelector('[data-router-outlet] > slot')
+    })
+
+    await page.click('#link-outlet-element')
+    await expect(page).toHaveURL('/outlet-element')
+    await expect(page.locator('#page-title')).toHaveText('Outlet Element Page')
+
+    await page.click('#link-about')
+    await expect(page).toHaveURL('/about')
+    await expect(page.locator('#page-title')).toHaveText('About Page')
+
+    await page.click('#link-home')
+    await expect(page).toHaveURL('/')
+    await expect(page.locator('#page-title')).toHaveText('Home Page')
+
+    await page.click('#link-outlet-element')
+    await expect(page).toHaveURL('/outlet-element')
+    await expect(page.locator('#page-title')).toHaveText('Outlet Element Page')
+
+    const slotPreserved = await page.evaluate(() => {
+      const currentSlot = document.querySelector('[data-router-outlet] > slot')
+      return Boolean(currentSlot) && currentSlot === window.__initialOutletSlot && currentSlot.isConnected
+    })
+    expect(slotPreserved).toBe(true)
+    expect(await page.evaluate(() => window.__shellHydrated__)).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(staleWarnings).toEqual([])
+  })
+
+  test('auto-wrap router-outlet supports multiple consecutive SPA navigations', async ({ page }) => {
+    const consoleErrors = []
+    const staleWarnings = []
+    page.on('console', msg => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text())
+      } else if (msg.type() === 'warning' && msg.text().includes('Stale slot cache detected')) {
+        staleWarnings.push(msg.text())
+      }
+    })
+
+    await page.goto('/auto-wrap')
+    await expect(page.locator('router-outlet[data-router-outlet]')).toBeVisible()
+    await expect(page.locator('#page-title')).toHaveText('Auto Wrap Page')
+    await page.waitForFunction(() => {
+      const plugins = window.__coralite__?.plugins
+      return Boolean(plugins?.router && typeof plugins.router.navigate === 'function')
+    })
+
+    await page.evaluate(() => window.__coralite__.plugins.router.navigate('/about'))
+    await expect(page).toHaveURL('/about')
+    await expect(page.locator('router-outlet #page-title')).toHaveText('About Page')
+
+    await page.evaluate(() => window.__coralite__.plugins.router.navigate('/outlet-element'))
+    await expect(page).toHaveURL('/outlet-element')
+    await expect(page.locator('router-outlet #page-title')).toHaveText('Outlet Element Page')
+
+    await page.evaluate(() => window.__coralite__.plugins.router.navigate('/'))
+    await expect(page).toHaveURL('/')
+    await expect(page.locator('router-outlet #page-title')).toHaveText('Home Page')
+
+    await page.evaluate(() => window.__coralite__.plugins.router.navigate('/about'))
+    await expect(page).toHaveURL('/about')
+    await expect(page.locator('router-outlet #page-title')).toHaveText('About Page')
+
+    expect(consoleErrors).toEqual([])
+    expect(staleWarnings).toEqual([])
+  })
 })

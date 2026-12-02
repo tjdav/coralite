@@ -490,4 +490,176 @@ describe('Router Plugin Navigate Unit Tests', () => {
 
     assert.deepStrictEqual(mockOutlet.childNodes, ['old-child'])
   })
+
+  it('preserves live SSR <slot> across consecutive slotted navigations', async () => {
+    const createMockSlot = (initialChildren, hasFallback = false) => {
+      const attrs = new Map()
+      if (hasFallback) {
+        attrs.set('data-coralite-fallback', '')
+      }
+      return {
+        nodeType: 1,
+        nodeName: 'SLOT',
+        childNodes: initialChildren,
+        replaceCalls: 0,
+        hasAttribute (name) {
+          return attrs.has(name)
+        },
+        removeAttribute (name) {
+          attrs.delete(name)
+        },
+        replaceChildren (...nodes) {
+          this.replaceCalls++
+          this.childNodes = nodes
+        }
+      }
+    }
+
+    const liveSlot = createMockSlot(['initial-content'], true)
+    let outletReplaceCalls = 0
+    mockOutlet.childNodes = [
+      {
+        nodeType: 3,
+        textContent: '\n  '
+      },
+      liveSlot,
+      {
+        nodeType: 3,
+        textContent: '\n'
+      }
+    ]
+    mockOutlet.replaceChildren = (...nodes) => {
+      outletReplaceCalls++
+      mockOutlet.childNodes = nodes
+    }
+
+    const pluginInstance = routerPlugin()
+    pluginInstance.client.init({
+      config: pluginInstance.config,
+      runtime: mockRuntime
+    })
+
+    let routeStep = 0
+    globalThis.fetch = async (url) => {
+      routeStep++
+      return {
+        ok: true,
+        status: 200,
+        text: async () => `<router-outlet><slot><h1>${url}-${routeStep}</h1></slot></router-outlet>`
+      }
+    }
+
+    globalThis.DOMParser = class {
+      parseFromString (html) {
+        return {
+          querySelector (sel) {
+            if (sel === '[data-router-outlet], router-outlet') {
+              return {
+                childNodes: [
+                  {
+                    nodeType: 3,
+                    textContent: '  '
+                  },
+                  createMockSlot([`route-${routeStep}-${html.includes('/two') ? 'two' : 'next'}`])
+                ]
+              }
+            }
+            return null
+          },
+          head: {
+            querySelectorAll () {
+              return []
+            }
+          }
+        }
+      }
+    }
+
+    await mockWindow.__coralite__.plugins.router.navigate('/one')
+    await mockWindow.__coralite__.plugins.router.navigate('/two')
+    await mockWindow.__coralite__.plugins.router.navigate('/three')
+
+    assert.strictEqual(outletReplaceCalls, 0)
+    assert.strictEqual(liveSlot.replaceCalls, 3)
+    assert.strictEqual(liveSlot.hasAttribute('data-coralite-fallback'), false)
+    assert.strictEqual(mockOutlet.childNodes[1], liveSlot)
+    assert.deepStrictEqual(liveSlot.childNodes, ['route-3-next'])
+  })
+
+  it('handles slotted-to-unslotted and unslotted-to-slotted outlet swaps cleanly', async () => {
+    const liveSlot = {
+      nodeType: 1,
+      nodeName: 'SLOT',
+      childNodes: ['initial'],
+      hasAttribute () {
+        return false
+      },
+      removeAttribute () {
+      },
+      replaceChildren (...nodes) {
+        this.childNodes = nodes
+      }
+    }
+    mockOutlet.childNodes = [liveSlot]
+
+    const pluginInstance = routerPlugin()
+    pluginInstance.client.init({
+      config: pluginInstance.config,
+      runtime: mockRuntime
+    })
+
+    globalThis.DOMParser = class {
+      parseFromString () {
+        return {
+          querySelector (sel) {
+            if (sel === '[data-router-outlet], router-outlet') {
+              return {
+                childNodes: ['unslotted-page-heading']
+              }
+            }
+            return null
+          },
+          head: {
+            querySelectorAll () {
+              return []
+            }
+          }
+        }
+      }
+    }
+
+    await mockWindow.__coralite__.plugins.router.navigate('/auto-wrap')
+    assert.strictEqual(mockOutlet.childNodes[0], liveSlot)
+    assert.deepStrictEqual(liveSlot.childNodes, ['unslotted-page-heading'])
+
+    mockOutlet.childNodes = ['plain-initial']
+    globalThis.DOMParser = class {
+      parseFromString () {
+        return {
+          querySelector (sel) {
+            if (sel === '[data-router-outlet], router-outlet') {
+              return {
+                childNodes: [
+                  {
+                    nodeType: 1,
+                    nodeName: 'SLOT',
+                    childNodes: ['unwrapped-slot-child']
+                  }
+                ]
+              }
+            }
+            return null
+          },
+          head: {
+            querySelectorAll () {
+              return []
+            }
+          }
+        }
+      }
+    }
+
+    await mockWindow.__coralite__.plugins.router.navigate('/slotted-target')
+    assert.deepStrictEqual(mockOutlet.childNodes, ['unwrapped-slot-child'])
+  })
 })

@@ -181,6 +181,26 @@ function isNodeConnected (node) {
   return typeof document !== 'undefined' && document.body ? document.body.contains(node) : false
 }
 
+/**
+ * Checks whether a slot node is a `<slot>` owned inside `host` and connected
+ * to the document whenever `host` itself is connected.
+ * @param {Node} host - The host custom element.
+ * @param {Node|null} slot - The candidate `<slot>` node.
+ * @returns {boolean}
+ */
+function isLiveSlot (host, slot) {
+  if (!slot || slot.nodeName !== 'SLOT') {
+    return false
+  }
+  if (typeof host.contains === 'function' && !host.contains(slot)) {
+    return false
+  }
+  if (isNodeConnected(host) && !isNodeConnected(slot)) {
+    return false
+  }
+  return true
+}
+
 function _getClientRoute () {
   const state = typeof window !== 'undefined' ? window['__coralite__']?.state : null
   return (state && state.route) || {
@@ -4585,7 +4605,11 @@ export class CoraliteElement extends BaseElement {
         /** @type {any} */
         const targetSlot = ownSlots.find(slot => (slot.getAttribute('name') || 'default') === slotName)
 
-        if (!targetSlot) {
+        if (
+          !isLiveSlot(this, targetSlot) ||
+          targetSlot === node ||
+          (isElement && typeof elementNode.contains === 'function' && elementNode.contains(targetSlot))
+        ) {
           continue
         }
 
@@ -4683,12 +4707,15 @@ export class CoraliteElement extends BaseElement {
    * @private
    */
   _getOwnSlots () {
+    let cacheInvalidated = false
     if (this._cachedOwnSlots !== null) {
-      if (this._cachedOwnSlots.every(s => s && s.isConnected)) {
+      if (this._cachedOwnSlots.every(s => s && s.isConnected && isLiveSlot(this, s))) {
         return this._cachedOwnSlots
       }
 
       this._cachedOwnSlots = null
+      this._bindingMarkerMap = null
+      cacheInvalidated = true
 
       if (isDevRuntime() && !this._staleSlotCacheWarned) {
         this._staleSlotCacheWarned = true
@@ -4702,13 +4729,19 @@ export class CoraliteElement extends BaseElement {
       /** @type {any[]} */
       const slots = []
       let allFound = true
-      const markerMap = map.slots.some(slot => slot.id) ? this._getBindingMarkerMap() : null
+      let markerMap = map.slots.some(slot => slot.id) ? this._getBindingMarkerMap(cacheInvalidated) : null
+      let refreshedMarkers = cacheInvalidated
       for (let i = 0; i < map.slots.length; i++) {
         const slot = map.slots[i]
-        const node = slot.id && markerMap
+        let node = slot.id && markerMap
           ? (markerMap.get(slot.id) || null)
           : this.getNodeByPath(slot.path)
-        if (node && node.nodeName === 'SLOT') {
+        if (slot.id && (!node || !isLiveSlot(this, node)) && !refreshedMarkers) {
+          markerMap = this._getBindingMarkerMap(true)
+          refreshedMarkers = true
+          node = markerMap.get(slot.id) || null
+        }
+        if (isLiveSlot(this, node)) {
           slots.push(node)
         } else {
           allFound = false
