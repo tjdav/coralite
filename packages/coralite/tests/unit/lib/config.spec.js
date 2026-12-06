@@ -488,6 +488,52 @@ describe('config.js', () => {
           dev: { routeFilter: true }
         }), /Config property "dev.routeFilter" must be a function/)
       })
+
+      it('accepts dev.watch.ignored as string or string array', () => {
+        const withString = defineConfig({
+          ...base,
+          dev: { watch: { ignored: '**/public/**' } }
+        })
+        assert.equal(withString.dev.watch.ignored, '**/public/**')
+
+        const withArray = defineConfig({
+          ...base,
+          dev: { watch: { ignored: ['**/public/**', '**/tmp/**'] } }
+        })
+        assert.deepEqual(withArray.dev.watch.ignored, ['**/public/**', '**/tmp/**'])
+      })
+
+      it('rejects invalid dev.watch config', () => {
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: true }
+        }), /Config property "dev.watch" must be an object/)
+
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: [] }
+        }), /Config property "dev.watch" must be an object/)
+
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: { ignored: 123 } }
+        }), /Config property "dev.watch.ignored" must be a string or an array of strings/)
+
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: { ignored: ['ok', 1] } }
+        }), /Config property "dev.watch.ignored" must be a string or an array of strings/)
+
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: { ignored: '' } }
+        }), /Config property "dev.watch.ignored" cannot be an empty string/)
+
+        assert.throws(() => defineConfig({
+          ...base,
+          dev: { watch: { ignored: ['**/ok/**', ''] } }
+        }), /Config property "dev.watch.ignored" cannot contain empty strings/)
+      })
     })
   })
 })
