@@ -2306,7 +2306,8 @@ export function createRenderer ({
             activePageState.__redirect,
             pageItem.path?.pathname || targetOutPath || 'unknown'
           )
-          const redirectHtml = generateRedirectStub(to)
+          const redirectCsp = resolveCspConfig(normalizedOptions.csp || {}, normalizedOptions.mode)
+          const redirectHtml = generateRedirectStub(to, { noInline: redirectCsp.noInline === true })
           const outPathname = targetOutPath || mappedComponent.path.pathname
           const outDirname = dirname(outPathname)
           const outFilename = basename(outPathname)
@@ -3034,17 +3035,64 @@ export function createRenderer ({
       }
       localeChunkPath = resolveLocaleChunk(routeObj, scriptResult.localeChunks, normalizedOptions.i18n?.defaultLocale)
 
-      const { content: readyContent } = injectReadinessScript(mappedComponent.root, headElement, true, normalizedOptions.mode, {
+      const { element: readyElement, content: readyContent } = injectReadinessScript(mappedComponent.root, headElement, true, normalizedOptions.mode, {
         nonce,
         external: isExternalScripts
       })
-      if (isCspActive && !nonce && readyContent) {
+      if (isExternalScripts && cspConfig.noInline === true && readyElement && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing') && readyContent) {
+        // Externalize the dev/testing readiness + lifecycle script so no inline <script> remains.
+        if (readyElement.parent && readyElement.parent.children) {
+          readyElement.parent.children = readyElement.parent.children.filter(c => c !== readyElement)
+        }
+        const readyHash = hash(readyContent)
+        const readyShort = readyHash.slice(0, 8)
+        const readyPath = `assets/js/coralite-readiness-${readyShort}.js`
+        outputFiles[readyPath] = {
+          path: readyPath,
+          hashedPath: `coralite-readiness-${readyShort}.js`,
+          text: readyContent
+        }
+        if (app.trackOutputFile) {
+          app.trackOutputFile(join(normalizedOptions.output || '', readyPath))
+        }
+        const readyAttribs = {
+          type: 'module',
+          src: `${base}${readyPath}`
+        }
+        if (nonce) {
+          readyAttribs.nonce = nonce
+        }
+        const readyScriptEl = createCoraliteElement({
+          type: 'tag',
+          name: 'script',
+          parent: headElement || mappedComponent.root,
+          attribs: readyAttribs,
+          children: []
+        })
+        if (headElement) {
+          headElement.children.unshift(readyScriptEl)
+        } else {
+          mappedComponent.root.children.unshift(readyScriptEl)
+        }
+      }
+      if (isCspActive && !nonce && readyContent && !isExternalScripts) {
         scriptHashes.push(calculateHash(readyContent, hashAlgo))
       }
 
-      const { content: mapContent } = injectImportMap(mappedComponent.root, headElement, scriptResult.importMap, base, { nonce })
-      if (isCspActive && !nonce && mapContent) {
+      const { content: mapContent } = injectImportMap(mappedComponent.root, headElement, scriptResult.importMap, base, {
+        nonce,
+        external: isExternalScripts
+      })
+      if (isCspActive && !nonce && mapContent && !isExternalScripts) {
         scriptHashes.push(calculateHash(mapContent, hashAlgo))
+      }
+
+      if (isExternalScripts && scriptResult.importMap && Object.keys(scriptResult.importMap).length > 0) {
+        handleError({
+          level: 'WARN',
+          message: 'csp.noInline/externalScripts mode ignores "importMap" overrides; Manifest V3 extension_pages cannot load an inline import map. Bundle the dependency instead.',
+          filePath: pageItem.path?.pathname
+        })
       }
 
       const pageStateSnapshot = createPageStateSnapshot(activePageState, {
@@ -3158,7 +3206,7 @@ export function createRenderer ({
         })
         bodyElement.children.push(scriptElement)
 
-        if (isCspActive && !nonce && scriptContent) {
+        if (isCspActive && !nonce && scriptContent && cspConfig.noInline !== true) {
           scriptHashes.push(calculateHash(scriptContent, hashAlgo))
         }
       } else {
@@ -3182,17 +3230,52 @@ export function createRenderer ({
         }))
         bodyElement.children.push(scriptElement)
 
-        if (isCspActive && !nonce && scriptContent) {
+        if (isCspActive && !nonce && scriptContent && cspConfig.noInline !== true) {
           scriptHashes.push(calculateHash(scriptContent, hashAlgo))
         }
       }
     } else {
-      const { content: readyContent } = injectReadinessScript(mappedComponent.root, headElement, false, normalizedOptions.mode, {
+      const { element: readyElement2, content: readyContent2 } = injectReadinessScript(mappedComponent.root, headElement, false, normalizedOptions.mode, {
         nonce,
         external: isExternalScripts
       })
-      if (isCspActive && !nonce && readyContent) {
-        scriptHashes.push(calculateHash(readyContent, hashAlgo))
+      if (isExternalScripts && cspConfig.noInline === true && readyElement2 && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing') && readyContent2) {
+        if (readyElement2.parent && readyElement2.parent.children) {
+          readyElement2.parent.children = readyElement2.parent.children.filter(c => c !== readyElement2)
+        }
+        const readyHash2 = hash(readyContent2)
+        const readyShort2 = readyHash2.slice(0, 8)
+        const readyPath2 = `assets/js/coralite-readiness-${readyShort2}.js`
+        outputFiles[readyPath2] = {
+          path: readyPath2,
+          hashedPath: `coralite-readiness-${readyShort2}.js`,
+          text: readyContent2
+        }
+        if (app.trackOutputFile) {
+          app.trackOutputFile(join(normalizedOptions.output || '', readyPath2))
+        }
+        const readyAttribs2 = {
+          type: 'module',
+          src: `${base}${readyPath2}`
+        }
+        if (nonce) {
+          readyAttribs2.nonce = nonce
+        }
+        const readyScriptEl2 = createCoraliteElement({
+          type: 'tag',
+          name: 'script',
+          parent: headElement || mappedComponent.root,
+          attribs: readyAttribs2,
+          children: []
+        })
+        if (headElement) {
+          headElement.children.unshift(readyScriptEl2)
+        } else {
+          mappedComponent.root.children.unshift(readyScriptEl2)
+        }
+      }
+      if (isCspActive && !nonce && readyContent2 && !isExternalScripts) {
+        scriptHashes.push(calculateHash(readyContent2, hashAlgo))
       }
     }
 
@@ -3204,17 +3287,36 @@ export function createRenderer ({
         ...(cspConfig.directives || {}),
         ...(pageCspDirectives || {})
       }
+
+      if (cspConfig.noInline === true) {
+        const scriptDirective = mergedDirectives['script-src']
+        let sources = []
+        if (Array.isArray(scriptDirective)) {
+          sources = scriptDirective
+        } else if (typeof scriptDirective === 'string') {
+          sources = [scriptDirective]
+        }
+        if (sources.some(src => src === "'unsafe-inline'")) {
+          handleError({
+            level: 'ERR',
+            message: 'CSP directive "script-src" contains ' + "'unsafe-inline'" + ', which is not permitted when csp.noInline is enabled (Manifest V3 extension_pages).',
+            filePath: pageItem.path?.pathname
+          })
+        }
+      }
       const formattedHeader = formatCSPDirectives(mergedDirectives, {
         scriptHashes,
         styleHashes,
-        nonce
+        nonce,
+        noInline: cspConfig.noInline === true
       })
       if (cspConfig.injectMeta || pageCspMeta) {
         const metaCspContent = formatCSPDirectives(mergedDirectives, {
           scriptHashes,
           styleHashes,
           nonce,
-          forMeta: true
+          forMeta: true,
+          noInline: cspConfig.noInline === true
         })
         injectCSPMeta(mappedComponent.root, headElement, metaCspContent, cspConfig.reportOnly)
       }
@@ -3238,6 +3340,28 @@ export function createRenderer ({
     }
 
     const rawHTML = transformNode(mappedComponent.root)
+
+    // Strict inline-code probe (Manifest V3 extension_pages safety).
+    // Collects any inline <script>, import map, or javascript: URL that slipped through.
+    const inlineFindings = []
+    if (/<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.test(rawHTML)) {
+      inlineFindings.push('inline <script> without src')
+    }
+    if (/<script\b[^>]*type\s*=\s*["']importmap["'][^>]*>/i.test(rawHTML)) {
+      inlineFindings.push('inline <script type="importmap">')
+    }
+    if (/\b(?:href|src)\s*=\s*["']\s*javascript:/i.test(rawHTML)) {
+      inlineFindings.push('javascript: URL')
+    }
+
+    if (inlineFindings.length > 0 && cspConfig.noInline === true) {
+      handleError({
+        level: 'ERR',
+        code: 'CORALITE-E108',
+        message: `Inline code cannot be emitted when csp.noInline is enabled (Manifest V3 extension_pages): ${inlineFindings.join(', ')}.`,
+        filePath: pageItem.path?.pathname
+      })
+    }
 
     const outPathname = targetOutPath || mappedComponent.path.pathname
     const outDirname = dirname(outPathname)

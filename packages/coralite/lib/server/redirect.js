@@ -49,17 +49,23 @@ export function validateAndNormalizeRedirect (redirect, filePath) {
  * Generates the minimal HTML redirect stub.
  *
  * @param {string} to - Target URL or path.
+ * @param {{ noInline?: boolean }} [options] - Optional settings; when `noInline` is true the inline
+ *   `location.replace` script is omitted (Manifest V3 extension_pages forbids inline scripts).
  * @returns {string} Minimal HTML redirect stub string.
  */
-export function generateRedirectStub (to) {
+export function generateRedirectStub (to, options = {}) {
+  const inlineScript = options.noInline === true
+    ? ''
+    : `
+  <script>location.replace('${to}')</script>`
+
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="refresh" content="0; url=${to}">
   <link rel="canonical" href="${to}">
-  <title>Redirecting...</title>
-  <script>location.replace('${to}')</script>
+  <title>Redirecting...</title>${inlineScript}
 </head>
 <body>
   <p>Redirecting to <a href="${to}">${to}</a></p>

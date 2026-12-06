@@ -153,6 +153,15 @@ export const DIAGNOSTIC_CATALOG = [
     fix: 'Use a boolean for formAssociated/formControl, a valid listStrategy, and only documented plugin blocks.'
   },
   {
+    code: 'CORALITE-E108',
+    title: 'Inline code emitted with noInline enabled',
+    family: 'config',
+    severity: 'error',
+    fixable: false,
+    summary: 'An inline <script>, import map, or javascript: URL was emitted while csp.noInline is enabled (Manifest V3 extension_pages forbids inline scripts).',
+    fix: 'Remove the offending inline script/import map, or disable csp.noInline. Plugin-injected inline scripts cannot be externalized automatically.'
+  },
+  {
     code: 'CORALITE-E109',
     title: 'CSS import outside client()',
     family: 'component',
