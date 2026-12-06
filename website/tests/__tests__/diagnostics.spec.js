@@ -29,7 +29,7 @@ test('the catalogue filters by search, family and fixability', async ({ page }) 
 
   await page.fill('[data-diagnostics-search]', '')
   await page.selectOption('[data-diagnostics-family]', 'config')
-  await expect(visible).toHaveCount(3)
+  await expect(visible).toHaveCount(4)
 
   await page.selectOption('[data-diagnostics-family]', '')
   await page.check('[data-diagnostics-fixable]')
