@@ -1577,6 +1577,16 @@ export class CoraliteElement extends BaseElement {
       this._internals.setFormValue(target.value)
     }
 
+    // Shared page state is an ambient fallback: explicit attributes, consumed
+    // context, and the per-instance hydration payload all take precedence.
+    const runtimeState = typeof window !== 'undefined' ? window['__coralite__']?.state : null
+    const coraliteConfig = runtimeState && window['__coralite__'] ? window['__coralite__'].config : null
+    const page = coraliteConfig ? coraliteConfig.page : null
+    const pageState = page ? page.state : null
+    if (pageState && typeof pageState === 'object') {
+      Object.assign(target, pageState)
+    }
+
     // Process initial attributes mapping
     for (const attr of this.attributes) {
       const lowerName = attr.name.toLowerCase()
@@ -1650,13 +1660,6 @@ export class CoraliteElement extends BaseElement {
     }
 
     // Hydrate data() block results from the SSR payload
-    const runtimeState = typeof window !== 'undefined' ? window['__coralite__']?.state : null
-    const coraliteConfig = runtimeState && window['__coralite__'] ? window['__coralite__'].config : null
-    const page = coraliteConfig ? coraliteConfig.page : null
-    const pageState = page ? page.state : null
-    if (pageState && typeof pageState === 'object') {
-      Object.assign(target, pageState)
-    }
     const store = runtimeState?.hydration || null
     if (store && store[this._instanceId]) {
       Object.assign(target, store[this._instanceId])

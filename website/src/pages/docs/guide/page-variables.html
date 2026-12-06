@@ -34,6 +34,8 @@
       <div class="lesson-body">
         <p>During the build phase, Coralite automatically injects a <code>page</code> object into the <code>state</code> of your components. This object provides essential information about the current page's URL and file path, making it easy to create dynamic logic like highlighting active navigation links or generating breadcrumbs.</p>
 
+        <p>Page state is merged into component state as a fallback. Explicit attributes, consumed context, and per-instance hydration data take precedence, so a component can always override a same-named page-state key.</p>
+
             <p>These core variables are organized into <code>url</code> and <code>file</code> objects within the <code>page</code> context.</p>
 
             <h2 id="available-page-variables">Available Page Variables</h2>
