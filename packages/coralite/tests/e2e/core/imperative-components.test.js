@@ -96,3 +96,15 @@ test.describe('Imperative Components - Getter Tokens', () => {
     await expect(status).toHaveText('Seen')
   })
 })
+
+test.describe('Imperative Components - Page State Precedence', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/imperative-page-state/')
+    await waitForHydration(page)
+  })
+
+  test('should prefer explicit attributes over colliding page state on imperatively created children', async ({ page }) => {
+    const comp = page.locator('imperative-child').first()
+    await expect(comp.locator('h2')).toHaveText('Imperative Mount')
+  })
+})

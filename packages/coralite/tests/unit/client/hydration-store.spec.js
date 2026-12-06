@@ -112,6 +112,206 @@ describe('Live hydration store', () => {
     }
   })
 
+  it('explicit attributes override colliding shared page state', () => {
+    const origCoralite = globalThis.window.__coralite__
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            title: 'Page title',
+            price: 54.99,
+            brand: 'Page brand'
+          }
+        }
+      },
+      state: {
+        hydration: {}
+      }
+    }
+
+    const CompClass = createCoraliteClass({
+      componentId: 'test-attr-page-state',
+      defaultValues: {
+        title: '',
+        price: 0
+      },
+      attributes: {
+        title: {
+          type: String,
+          default: ''
+        },
+        price: {
+          type: Number,
+          default: 0
+        }
+      }
+    })
+
+    const tag = 'test-attr-page-state-elem'
+    if (!customElements.get(tag)) {
+      customElements.define(tag, CompClass)
+    }
+
+    const el = document.createElement(tag)
+    el.setAttribute('title', 'Card title')
+    el.setAttribute('price', '10')
+    document.body.appendChild(el)
+
+    assert.strictEqual(el._state.title, 'Card title')
+    assert.strictEqual(el._state.price, 10)
+    assert.strictEqual(el._state.brand, 'Page brand')
+
+    document.body.removeChild(el)
+    if (origCoralite) {
+      globalThis.window.__coralite__ = origCoralite
+    } else {
+      delete globalThis.window.__coralite__
+    }
+  })
+
+  it('shared page state fills keys without explicit attributes', () => {
+    const origCoralite = globalThis.window.__coralite__
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            title: 'Page title',
+            extra: 'from page'
+          }
+        }
+      },
+      state: {
+        hydration: {}
+      }
+    }
+
+    const CompClass = createCoraliteClass({
+      componentId: 'test-page-state-fallback',
+      defaultValues: {
+        title: 'Default Title'
+      }
+    })
+
+    const tag = 'test-page-state-fallback-elem'
+    if (!customElements.get(tag)) {
+      customElements.define(tag, CompClass)
+    }
+
+    const el = document.createElement(tag)
+    document.body.appendChild(el)
+
+    assert.strictEqual(el._state.title, 'Page title')
+    assert.strictEqual(el._state.extra, 'from page')
+
+    document.body.removeChild(el)
+    if (origCoralite) {
+      globalThis.window.__coralite__ = origCoralite
+    } else {
+      delete globalThis.window.__coralite__
+    }
+  })
+
+  it('component hydration still overrides shared page state and attributes', () => {
+    const origCoralite = globalThis.window.__coralite__
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            title: 'Page title'
+          }
+        }
+      },
+      state: {
+        hydration: {
+          'test-hydration-precedence-1': {
+            title: 'Hydrated title'
+          }
+        }
+      }
+    }
+
+    const CompClass = createCoraliteClass({
+      componentId: 'test-hydration-precedence',
+      attributes: {
+        title: {
+          type: String,
+          default: ''
+        }
+      }
+    })
+
+    const tag = 'test-hydration-precedence-elem'
+    if (!customElements.get(tag)) {
+      customElements.define(tag, CompClass)
+    }
+
+    const el = document.createElement(tag)
+    el.setAttribute('data-cid', 'test-hydration-precedence-1')
+    el.setAttribute('title', 'Attribute title')
+    document.body.appendChild(el)
+
+    assert.strictEqual(el._state.title, 'Hydrated title')
+
+    document.body.removeChild(el)
+    if (origCoralite) {
+      globalThis.window.__coralite__ = origCoralite
+    } else {
+      delete globalThis.window.__coralite__
+    }
+  })
+
+  it('resolved consumed context overrides shared page state', () => {
+    const origCoralite = globalThis.window.__coralite__
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            themeContext: 'page theme',
+            'theme-context': 'page theme'
+          }
+        }
+      },
+      state: {
+        hydration: {}
+      }
+    }
+
+    const ProviderClass = createCoraliteClass({
+      componentId: 'test-page-state-provider',
+      provide: {
+        'theme-context': 'dark'
+      }
+    })
+    const ConsumerClass = createCoraliteClass({
+      componentId: 'test-page-state-consumer',
+      consume: ['theme-context']
+    })
+
+    const providerTag = 'test-page-state-provider-elem'
+    const consumerTag = 'test-page-state-consumer-elem'
+    if (!customElements.get(providerTag)) {
+      customElements.define(providerTag, ProviderClass)
+    }
+    if (!customElements.get(consumerTag)) {
+      customElements.define(consumerTag, ConsumerClass)
+    }
+
+    const provider = document.createElement(providerTag)
+    const consumer = document.createElement(consumerTag)
+    provider.appendChild(consumer)
+    document.body.appendChild(provider)
+
+    assert.strictEqual(consumer._state['theme-context'], 'dark')
+    assert.strictEqual(consumer._state.themeContext, 'dark')
+
+    document.body.removeChild(provider)
+    if (origCoralite) {
+      globalThis.window.__coralite__ = origCoralite
+    } else {
+      delete globalThis.window.__coralite__
+    }
+  })
+
   it('state hydration primitives getHydration, mergeHydration, replaceHydration work as expected', () => {
     const origCoralite = globalThis.window.__coralite__
 
