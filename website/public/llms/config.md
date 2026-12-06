@@ -49,6 +49,13 @@ export default defineConfig({
     }
   },
 
+  // Dev server
+  dev: {
+    watch: {
+      ignored: ['**/large-generated-dir/**'] // merged with node_modules/.git defaults
+    }
+  },
+
   // Test fixtures & exclusions
   fixtures: 'tests/fixtures',   // Directory containing test fixture pages (or { pages, components, prefix })
   exclude: ['**/drafts/**'],    // Custom glob patterns excluded from page discovery

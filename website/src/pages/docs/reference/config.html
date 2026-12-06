@@ -140,7 +140,10 @@ export default defineConfig({
   dev: {
     maxPages: 1000,
     maxCacheEntries: 256,
-    routeFilter: ({ params }) => params.id.startsWith('public-')
+    routeFilter: ({ params }) => params.id.startsWith('public-'),
+    watch: {
+      ignored: ['**/large-generated-dir/**']
+    }
   }
 })
             </code-block>
@@ -173,6 +176,12 @@ export default defineConfig({
                 <td><code>number</code></td>
                 <td><code>256</code></td>
                 <td>Maximum rendered page entries retained by the dev server's LRU cache. <code>0</code> disables caching.</td>
+              </tr>
+                  <tr>
+                <td><code>watch</code></td>
+                <td><code>{ ignored?: string | string[] }</code></td>
+                <td><code>{ ignored: ['**/.git/**', '**/node_modules/**'] }</code></td>
+                <td>File watcher options. <code>ignored</code> patterns are merged with defaults. Use to exclude large directories (e.g. generated image trees) and avoid OS file-watch limits (<code>ENOSPC</code>).</td>
               </tr>
                 </tbody>
                 </table>
