@@ -280,6 +280,25 @@ export function defineConfig (options, { onError } = {}) {
     if (options.dev.routeFilter !== undefined && typeof options.dev.routeFilter !== 'function') {
       throw new CoraliteError('Config property "dev.routeFilter" must be a function')
     }
+    if (options.dev.watch !== undefined) {
+      if (typeof options.dev.watch !== 'object' || options.dev.watch === null || Array.isArray(options.dev.watch)) {
+        throw new CoraliteError('Config property "dev.watch" must be an object')
+      }
+      if (options.dev.watch.ignored !== undefined) {
+        const ignored = options.dev.watch.ignored
+        const isString = typeof ignored === 'string'
+        const isStringArray = Array.isArray(ignored) && ignored.every(item => typeof item === 'string')
+        if (!isString && !isStringArray) {
+          throw new CoraliteError('Config property "dev.watch.ignored" must be a string or an array of strings')
+        }
+        if (isString && ignored.trim() === '') {
+          throw new CoraliteError('Config property "dev.watch.ignored" cannot be an empty string')
+        }
+        if (isStringArray && ignored.some(item => item.trim() === '')) {
+          throw new CoraliteError('Config property "dev.watch.ignored" cannot contain empty strings')
+        }
+      }
+    }
   }
 
   if (options.styles !== undefined) {

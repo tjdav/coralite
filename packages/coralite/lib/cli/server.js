@@ -870,7 +870,6 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
 
     const watchPath = [
       process.cwd() + '/coralite.config.js',
-      config.public,
       config.pages,
       config.components
     ]
@@ -1148,11 +1147,21 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
     let watcher = null
 
     if (runMode !== 'test') {
+      const defaultWatchIgnored = ['**/.git/**', '**/node_modules/**']
+      const userWatchIgnored = currentConfig.dev?.watch?.ignored
+      let watchIgnored = defaultWatchIgnored
+      if (Array.isArray(userWatchIgnored)) {
+        watchIgnored = [...defaultWatchIgnored, ...userWatchIgnored]
+      } else if (typeof userWatchIgnored === 'string') {
+        watchIgnored = [...defaultWatchIgnored, userWatchIgnored]
+      }
+
       // watch for file changes
       watcher = chokidar.watch(watchPath, {
         persistent: true,
         // Add ignoreInitial to prevent initial scan events
-        ignoreInitial: true
+        ignoreInitial: true,
+        ignored: watchIgnored
       })
 
       const componentPath = normalize(config.components)
@@ -1283,6 +1292,8 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         }, 100)
       }
 
+      let enospcWarned = false
+
       watcher
         .on('unlink', async (path) => {
           try {
@@ -1327,6 +1338,14 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
           }
         })
         .on('error', (error) => {
+          const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+          if (code === 'ENOSPC') {
+            if (!enospcWarned) {
+              enospcWarned = true
+              displayWarning('File watcher limit reached (ENOSPC). Some file changes will not be detected. Increase the OS inotify watch limit (e.g. fs.inotify.max_user_watches) or exclude large directories with dev.watch.ignored in coralite.config.js.')
+            }
+            return
+          }
           displayError('File watcher error', error)
         })
     }

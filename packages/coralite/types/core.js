@@ -186,6 +186,13 @@
  */
 
 /**
+ * Development-server file watcher options. Ignored by production builds.
+ *
+ * @typedef {Object} CoraliteDevWatchConfig
+ * @property {string | string[]} [ignored] - Additional glob patterns to ignore (merged with defaults like node_modules and .git).
+ */
+
+/**
  * Development-server route and cache controls. Ignored by production builds.
  *
  * @typedef {Object} CoraliteDevConfig
@@ -193,6 +200,7 @@
  * @property {number} [limit] - Alias for maxPages.
  * @property {number} [maxCacheEntries=256] - Maximum rendered page entries retained. `0` disables caching.
  * @property {(context: { params: Object, page: Object, index: number, app: CoraliteInstance }) => boolean} [routeFilter] - Predicate that filters enumerated dynamic paths before the cap is applied.
+ * @property {CoraliteDevWatchConfig} [watch] - File watcher options.
  */
 
 /**
