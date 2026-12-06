@@ -229,6 +229,7 @@ export default defineConfig({
           enabled: true,
           hashAlgorithm: 'sha256',
           injectMeta: true,
+          noInline: false, // strict no-inline output (implies externalScripts)
           directives: {
             'default-src': ["'self'"],
             'script-src': ["'self'"]

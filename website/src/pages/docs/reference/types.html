@@ -974,6 +974,11 @@
                     <td>Bundles component scoped and inline styles into external CSS files. Defaults to <code>false</code>.</td>
                   </tr>
                   <tr>
+                    <td><code>noInline</code></td>
+                    <td><code>boolean</code> (optional)</td>
+                    <td>Forbids inline <code>&lt;script&gt;</code>, import maps, and <code>javascript:</code> URLs for strict no-inline output (implies <code>externalScripts</code>). Fails the build if un-externalizable inline code remains. Defaults to <code>false</code>.</td>
+                  </tr>
+                  <tr>
                     <td><code>directives</code></td>
                     <td><a href="#coralitecspdirectives"><code>CoraliteCSPDirectives</code></a> (optional)</td>
                     <td>Custom directive source list overrides merged into base directives.</td>
