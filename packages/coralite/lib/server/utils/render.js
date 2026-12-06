@@ -411,10 +411,10 @@ export function injectReadinessScript (root, head, hasScripts, mode = 'productio
  * @returns {{ element: CoraliteElement | null, content: string }}
  */
 export function injectImportMap (root, head, importMap, base, options = {}) {
-  // In external (no-inline) mode the inline import map is dropped entirely: Manifest
-  // V3 extension_pages cannot permit an inline <script type="importmap"> (no nonces or
-  // hashes are allowed in script-src). Coralite's own bundles import relative paths,
-  // so the map is redundant; user importMap overrides are warned about by the caller.
+  // In external (no-inline) mode the inline import map is dropped entirely because
+  // inline scripts (including import maps) are not permitted. Coralite's own bundles
+  // import relative paths, so the map is redundant; user importMap overrides are
+  // warned about by the caller.
   if (options?.external === true) {
     return {
       element: null,

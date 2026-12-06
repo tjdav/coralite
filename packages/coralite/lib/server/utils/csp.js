@@ -103,7 +103,7 @@ export function resolveCspConfig (baseCsp = {}, mode = 'production') {
   }
 
   // csp.noInline implies externalScripts: the page bootstrap and import map must
-  // never be emitted inline (Manifest V3 extension_pages forbids 'unsafe-inline').
+  // never be emitted inline when noInline is enabled.
   if (res.noInline === true) {
     res.externalScripts = true
   }
@@ -128,7 +128,7 @@ function allowsInline (sources) {
  * @param {string[]} [options.styleHashes=[]] - List of style hashes
  * @param {string|null} [options.nonce=null] - Nonce value
  * @param {boolean} [options.forMeta=false] - Whether to filter directives unsupported in HTML meta tags
- * @param {boolean} [options.noInline=false] - Whether to omit hashes/nonces from script-src (Manifest V3).
+ * @param {boolean} [options.noInline=false] - Whether to omit hashes/nonces from script-src (strict no-inline mode).
  * @returns {string}
  */
 export function formatCSPDirectives (directives = {}, { scriptHashes = [], styleHashes = [], nonce = null, forMeta = false, noInline = false } = {}) {
@@ -141,8 +141,8 @@ export function formatCSPDirectives (directives = {}, { scriptHashes = [], style
   }
 
   // script-src handling
-  // When noInline is set (Manifest V3 extension_pages), nonces and hashes are not
-  // permitted in script-src, and 'unsafe-inline' must not appear.
+  // When noInline is set, nonces and hashes are not permitted in script-src, and
+  // 'unsafe-inline' must not appear.
   const effectiveNonce = noInline ? null : nonce
   if (effectiveNonce) {
     merged['script-src'] = merged['script-src'] ? [...merged['script-src']] : ["'self'"]

@@ -3090,7 +3090,7 @@ export function createRenderer ({
       if (isExternalScripts && scriptResult.importMap && Object.keys(scriptResult.importMap).length > 0) {
         handleError({
           level: 'WARN',
-          message: 'csp.noInline/externalScripts mode ignores "importMap" overrides; Manifest V3 extension_pages cannot load an inline import map. Bundle the dependency instead.',
+          message: 'csp.noInline/externalScripts mode ignores "importMap" overrides; inline import maps cannot be loaded when inline scripts are forbidden. Bundle the dependency instead.',
           filePath: pageItem.path?.pathname
         })
       }
@@ -3299,7 +3299,7 @@ export function createRenderer ({
         if (sources.some(src => src === "'unsafe-inline'")) {
           handleError({
             level: 'ERR',
-            message: 'CSP directive "script-src" contains ' + "'unsafe-inline'" + ', which is not permitted when csp.noInline is enabled (Manifest V3 extension_pages).',
+            message: 'CSP directive "script-src" contains ' + "'unsafe-inline'" + ', which is not permitted when csp.noInline is enabled.',
             filePath: pageItem.path?.pathname
           })
         }
@@ -3341,7 +3341,7 @@ export function createRenderer ({
 
     const rawHTML = transformNode(mappedComponent.root)
 
-    // Strict inline-code probe (Manifest V3 extension_pages safety).
+    // Strict inline-code probe (no-inline mode safety).
     // Collects any inline <script>, import map, or javascript: URL that slipped through.
     const inlineFindings = []
     if (/<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.test(rawHTML)) {
@@ -3358,7 +3358,7 @@ export function createRenderer ({
       handleError({
         level: 'ERR',
         code: 'CORALITE-E108',
-        message: `Inline code cannot be emitted when csp.noInline is enabled (Manifest V3 extension_pages): ${inlineFindings.join(', ')}.`,
+        message: `Inline code cannot be emitted when csp.noInline is enabled: ${inlineFindings.join(', ')}.`,
         filePath: pageItem.path?.pathname
       })
     }

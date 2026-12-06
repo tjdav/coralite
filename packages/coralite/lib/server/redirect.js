@@ -50,7 +50,7 @@ export function validateAndNormalizeRedirect (redirect, filePath) {
  *
  * @param {string} to - Target URL or path.
  * @param {{ noInline?: boolean }} [options] - Optional settings; when `noInline` is true the inline
- *   `location.replace` script is omitted (Manifest V3 extension_pages forbids inline scripts).
+ *   `location.replace` script is omitted (no inline scripts).
  * @returns {string} Minimal HTML redirect stub string.
  */
 export function generateRedirectStub (to, options = {}) {

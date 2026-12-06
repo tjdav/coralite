@@ -158,7 +158,7 @@ export const DIAGNOSTIC_CATALOG = [
     family: 'config',
     severity: 'error',
     fixable: false,
-    summary: 'An inline <script>, import map, or javascript: URL was emitted while csp.noInline is enabled (Manifest V3 extension_pages forbids inline scripts).',
+    summary: 'An inline <script>, import map, or javascript: URL was emitted while csp.noInline is enabled.',
     fix: 'Remove the offending inline script/import map, or disable csp.noInline. Plugin-injected inline scripts cannot be externalized automatically.'
   },
   {
