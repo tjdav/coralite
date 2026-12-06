@@ -128,6 +128,7 @@
  * @property {boolean} [reportOnly=false] - Whether to use Content-Security-Policy-Report-Only.
  * @property {boolean} [externalScripts=false] - Whether to externalize inline scripts.
  * @property {boolean} [externalStyles=false] - Whether to externalize inline styles.
+ * @property {boolean} [noInline=false] - Whether to forbid any inline script, import map, or inline handler, producing strict no-inline output (implies externalScripts).
  * @property {Record<string, string | string[]>} [directives] - Custom CSP directives.
  * @property {{ development?: CoraliteCSPConfig, testing?: CoraliteCSPConfig, production?: CoraliteCSPConfig }} [modes] - Per-mode CSP overrides.
  */

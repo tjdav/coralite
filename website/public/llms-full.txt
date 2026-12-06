@@ -375,7 +375,8 @@ export default defineConfig({
     hashAlgorithm: 'sha256',
     injectMeta: true,
     externalScripts: false,
-    externalStyles: false
+    externalStyles: false,
+    noInline: false
   }
 })
 ```
@@ -1502,6 +1503,7 @@ export default defineConfig({
     injectMeta: true,
     externalScripts: false,
     externalStyles: false,
+    noInline: false, // strict no-inline output (implies externalScripts)
     directives: {
       'default-src': ["'self'"],
       'script-src': ["'self'"],

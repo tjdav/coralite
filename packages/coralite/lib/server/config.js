@@ -356,7 +356,8 @@ export function defineConfig (options, { onError } = {}) {
       'reportOnly',
       'externalScripts',
       'externalStyles',
-      'directives'
+      'directives',
+      'noInline'
     ])
 
     const VALID_CSP_MODES = new Set(['development', 'testing', 'production'])
@@ -391,6 +392,10 @@ export function defineConfig (options, { onError } = {}) {
 
       if (cspObj.externalStyles !== undefined && typeof cspObj.externalStyles !== 'boolean') {
         throw new CoraliteError(`Config property "${prefix}.externalStyles" must be a boolean`)
+      }
+
+      if (cspObj.noInline !== undefined && typeof cspObj.noInline !== 'boolean') {
+        throw new CoraliteError(`Config property "${prefix}.noInline" must be a boolean`)
       }
 
       if (cspObj.directives !== undefined && (typeof cspObj.directives !== 'object' || cspObj.directives === null)) {

@@ -40,6 +40,7 @@ export default defineConfig({
     enabled: true,
     injectMeta: true,
     hashAlgorithm: 'sha256',
+    noInline: false, // strict no-inline output (implies externalScripts)
     directives: {
       'default-src': ["'self'"],
       'script-src': ["'self'", 'https://esm.sh'],

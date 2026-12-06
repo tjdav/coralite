@@ -102,6 +102,12 @@ export function resolveCspConfig (baseCsp = {}, mode = 'production') {
     res.directives = mergedDirectives
   }
 
+  // csp.noInline implies externalScripts: the page bootstrap and import map must
+  // never be emitted inline when noInline is enabled.
+  if (res.noInline === true) {
+    res.externalScripts = true
+  }
+
   return res
 }
 
@@ -122,9 +128,10 @@ function allowsInline (sources) {
  * @param {string[]} [options.styleHashes=[]] - List of style hashes
  * @param {string|null} [options.nonce=null] - Nonce value
  * @param {boolean} [options.forMeta=false] - Whether to filter directives unsupported in HTML meta tags
+ * @param {boolean} [options.noInline=false] - Whether to omit hashes/nonces from script-src (strict no-inline mode).
  * @returns {string}
  */
-export function formatCSPDirectives (directives = {}, { scriptHashes = [], styleHashes = [], nonce = null, forMeta = false } = {}) {
+export function formatCSPDirectives (directives = {}, { scriptHashes = [], styleHashes = [], nonce = null, forMeta = false, noInline = false } = {}) {
   const merged = {}
   for (const [k, v] of Object.entries(directives)) {
     if (forMeta && META_UNSUPPORTED_DIRECTIVES.has(k)) {
@@ -134,22 +141,33 @@ export function formatCSPDirectives (directives = {}, { scriptHashes = [], style
   }
 
   // script-src handling
-  if (nonce) {
+  // When noInline is set, nonces and hashes are not permitted in script-src, and
+  // 'unsafe-inline' must not appear.
+  const effectiveNonce = noInline ? null : nonce
+  if (effectiveNonce) {
     merged['script-src'] = merged['script-src'] ? [...merged['script-src']] : ["'self'"]
     if (!merged['script-src'].includes("'strict-dynamic'")) {
       merged['script-src'].push("'strict-dynamic'")
     }
-    const nonceSrc = `'nonce-${nonce}'`
+    const nonceSrc = `'nonce-${effectiveNonce}'`
     if (!merged['script-src'].includes(nonceSrc)) {
       merged['script-src'].push(nonceSrc)
     }
-  } else if (scriptHashes.length > 0) {
+  } else if (!noInline && scriptHashes.length > 0) {
     merged['script-src'] = merged['script-src'] ? [...merged['script-src']] : ["'self'"]
     for (const h of scriptHashes) {
       if (!merged['script-src'].includes(h)) {
         merged['script-src'].push(h)
       }
     }
+  }
+
+  if (noInline && merged['script-src']) {
+    merged['script-src'] = merged['script-src'].filter(s => s !== "'unsafe-inline'")
+  }
+
+  if (noInline && !merged['script-src']) {
+    merged['script-src'] = ["'self'"]
   }
 
   // style-src handling
