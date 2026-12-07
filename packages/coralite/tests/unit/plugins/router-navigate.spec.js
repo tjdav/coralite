@@ -45,6 +45,7 @@ describe('Router Plugin Navigate Unit Tests', () => {
     }
 
     mockRuntime = {
+      config: {},
       state: {
         replaced: null,
         replaceHydration (data) {
@@ -404,6 +405,53 @@ describe('Router Plugin Navigate Unit Tests', () => {
     assert.strictEqual(mockRuntime.dom.upgraded.length, 1)
     assert.strictEqual(mockRuntime.dom.upgraded[0], mockOutlet)
     assert.strictEqual(mockDom.title, 'New About Title')
+  })
+
+  it('replaces page config on navigation and clears it when absent', async () => {
+    const pluginInstance = routerPlugin()
+    pluginInstance.client.init({
+      config: pluginInstance.config,
+      runtime: mockRuntime
+    })
+
+    let inlineScript = `coralite.config.page = Object.assign(
+    {},
+    coralite.config.page || {},
+    {"state":{"title":"About"},"route":{"path":"/about"}}
+  );`
+    globalThis.DOMParser = class {
+      parseFromString () {
+        return {
+          querySelector (sel) {
+            if (sel === '[data-router-outlet], router-outlet') {
+              return { childNodes: ['new-node'] }
+            }
+            return null
+          },
+          querySelectorAll (sel) {
+            if (sel === 'script') {
+              return [{ textContent: inlineScript }]
+            }
+            return []
+          },
+          head: {
+            querySelectorAll () {
+              return []
+            }
+          }
+        }
+      }
+    }
+
+    await mockWindow.__coralite__.plugins.router.navigate('/about')
+    assert.deepStrictEqual(mockRuntime.config.page, {
+      state: { title: 'About' },
+      route: { path: '/about' }
+    })
+
+    inlineScript = 'console.log("no page config")'
+    await mockWindow.__coralite__.plugins.router.navigate('/other')
+    assert.strictEqual(mockRuntime.config.page, null)
   })
 
   it('aborts prior in-flight navigation on rapid navigate calls', async () => {

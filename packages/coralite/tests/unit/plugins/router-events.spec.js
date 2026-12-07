@@ -47,6 +47,7 @@ describe('Router Plugin Events Unit Tests', () => {
     }
 
     mockRuntime = {
+      config: {},
       state: {
         replaced: null,
         replaceHydration (data) {

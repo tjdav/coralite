@@ -56,6 +56,7 @@ describe('Router Plugin Navigation Guards Unit Tests', () => {
     }
 
     mockRuntime = {
+      config: {},
       hydrationStore: {
         replaced: null,
         replace (data) {
