@@ -426,6 +426,34 @@ describe('CSP Renderer Modes & Parity', () => {
     }
   })
 
+  it('noInline probe rejects inline import maps', async () => {
+    await setupTestProject()
+    try {
+      await writeFile(
+        join(tmpDir, 'pages', 'importmap.html'),
+        '<!DOCTYPE html><html><head><title>Map</title><script type="importmap">{"imports":{}}</script></head><body><p>x</p></body></html>'
+      )
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      await assert.rejects(
+        () => app.build(null, { incremental: false }),
+        /inline <script type="importmap">/
+      )
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
   it('External Styles Mode bundles inline component styles into external CSS', async () => {
     await setupTestProject()
     try {

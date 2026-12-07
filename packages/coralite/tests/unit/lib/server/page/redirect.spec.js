@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createCoralite, CoraliteBuildError } from '#lib'
+import { generateRedirectStub } from '../../../../../lib/server/redirect.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const fixtureRoot = join(__dirname, '../../../../fixtures/pages/redirect')
@@ -150,5 +151,20 @@ describe('__redirect page marker', () => {
     assert.equal(res.route.path, '/static-redirect.html')
     assert.ok(res.path.pathname.endsWith('static-redirect.html'))
     assert.ok(res.content.includes('content="0; url=/new-path"'))
+  })
+
+  it('escapes the redirect target in HTML attributes and the inline script', () => {
+    const to = "/target?x=1&y='2'</script>"
+    const html = generateRedirectStub(to)
+    assert.ok(!html.includes(to))
+    assert.ok(html.includes('href="/target?x=1&amp;y=\'2\'&lt;/script&gt;"'))
+    assert.ok(html.includes("location.replace('/target?x=1&y=\\'2\\'\\u003c/script>')"))
+    assert.equal(html.split('</script>').length, 2)
+  })
+
+  it('omits the inline redirect script in noInline mode', () => {
+    const html = generateRedirectStub('/next', { noInline: true })
+    assert.ok(!html.includes('<script>'))
+    assert.ok(html.includes('href="/next"'))
   })
 })

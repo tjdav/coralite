@@ -3043,44 +3043,19 @@ export function createRenderer ({
         nonce,
         external: isExternalScripts
       })
-      const externalizeReadiness = isExternalScripts && cspConfig.noInline === true && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
-      if (externalizeReadiness && readyElement && readyContent) {
-        // Externalize the dev/testing readiness + lifecycle script so no inline <script> remains.
-        if (readyElement.parent && readyElement.parent.children) {
-          readyElement.parent.children = readyElement.parent.children.filter(c => c !== readyElement)
-        }
-        const readyHash = hash(readyContent)
-        const readyShort = readyHash.slice(0, 8)
-        const readyPath = `assets/js/coralite-readiness-${readyShort}.js`
-        outputFiles[readyPath] = {
-          path: readyPath,
-          hashedPath: `coralite-readiness-${readyShort}.js`,
-          text: readyContent
-        }
-        if (app.trackOutputFile) {
-          app.trackOutputFile(join(normalizedOptions.output || '', readyPath))
-        }
-        const readyAttribs = {
-          type: 'module',
-          src: `${base}${readyPath}`
-        }
-        if (nonce) {
-          readyAttribs.nonce = nonce
-        }
-        const readyScriptEl = createCoraliteElement({
-          type: 'tag',
-          name: 'script',
-          parent: headElement || mappedComponent.root,
-          attribs: readyAttribs,
-          children: []
-        })
-        if (headElement) {
-          headElement.children.unshift(readyScriptEl)
-        } else {
-          mappedComponent.root.children.unshift(readyScriptEl)
-        }
-      }
-      if (isCspActive && !nonce && readyContent && !externalizeReadiness) {
+      const externalizeReadiness = isNoInline && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
+      const readinessExternalized = externalizeReadiness && externalizeReadinessScript({
+        readyElement,
+        readyContent,
+        headElement,
+        root: mappedComponent.root,
+        nonce,
+        base,
+        outputFiles,
+        output: normalizedOptions.output || '',
+        trackOutputFile: app.trackOutputFile ? app.trackOutputFile.bind(app) : undefined
+      })
+      if (isCspActive && !nonce && readyContent && !readinessExternalized) {
         scriptHashes.push(calculateHash(readyContent, hashAlgo))
       }
 
@@ -3244,43 +3219,19 @@ export function createRenderer ({
         nonce,
         external: isExternalScripts
       })
-      const externalizeReadiness2 = isExternalScripts && cspConfig.noInline === true && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
-      if (externalizeReadiness2 && readyElement2 && readyContent2) {
-        if (readyElement2.parent && readyElement2.parent.children) {
-          readyElement2.parent.children = readyElement2.parent.children.filter(c => c !== readyElement2)
-        }
-        const readyHash2 = hash(readyContent2)
-        const readyShort2 = readyHash2.slice(0, 8)
-        const readyPath2 = `assets/js/coralite-readiness-${readyShort2}.js`
-        outputFiles[readyPath2] = {
-          path: readyPath2,
-          hashedPath: `coralite-readiness-${readyShort2}.js`,
-          text: readyContent2
-        }
-        if (app.trackOutputFile) {
-          app.trackOutputFile(join(normalizedOptions.output || '', readyPath2))
-        }
-        const readyAttribs2 = {
-          type: 'module',
-          src: `${base}${readyPath2}`
-        }
-        if (nonce) {
-          readyAttribs2.nonce = nonce
-        }
-        const readyScriptEl2 = createCoraliteElement({
-          type: 'tag',
-          name: 'script',
-          parent: headElement || mappedComponent.root,
-          attribs: readyAttribs2,
-          children: []
-        })
-        if (headElement) {
-          headElement.children.unshift(readyScriptEl2)
-        } else {
-          mappedComponent.root.children.unshift(readyScriptEl2)
-        }
-      }
-      if (isCspActive && !nonce && readyContent2 && !externalizeReadiness2) {
+      const externalizeReadiness2 = isNoInline && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
+      const readinessExternalized2 = externalizeReadiness2 && externalizeReadinessScript({
+        readyElement: readyElement2,
+        readyContent: readyContent2,
+        headElement,
+        root: mappedComponent.root,
+        nonce,
+        base,
+        outputFiles,
+        output: normalizedOptions.output || '',
+        trackOutputFile: app.trackOutputFile ? app.trackOutputFile.bind(app) : undefined
+      })
+      if (isCspActive && !nonce && readyContent2 && !readinessExternalized2) {
         scriptHashes.push(calculateHash(readyContent2, hashAlgo))
       }
     }
@@ -4647,6 +4598,61 @@ function createHydrationPageDescriptor (page) {
     }
   }
   return descriptor
+}
+
+/**
+ * Externalizes the non-production readiness and lifecycle script so no inline script remains.
+ *
+ * @param {Object} options - Externalization inputs.
+ * @param {any} options.readyElement - Inline readiness script element.
+ * @param {string} options.readyContent - Readiness script source.
+ * @param {any} options.headElement - Head element, when present.
+ * @param {any} options.root - Component root element.
+ * @param {string|null} options.nonce - CSP nonce.
+ * @param {string} options.base - Base URL.
+ * @param {Record<string, any>} options.outputFiles - Output file map.
+ * @param {string} options.output - Build output directory.
+ * @param {Function} [options.trackOutputFile] - Output tracking callback.
+ * @returns {boolean} True when the script was externalized.
+ */
+function externalizeReadinessScript ({ readyElement, readyContent, headElement, root, nonce, base, outputFiles, output, trackOutputFile }) {
+  if (!readyElement || !readyContent) {
+    return false
+  }
+  if (readyElement.parent && readyElement.parent.children) {
+    readyElement.parent.children = readyElement.parent.children.filter(child => child !== readyElement)
+  }
+  const readyHash = hash(readyContent)
+  const readyShort = readyHash.slice(0, 8)
+  const readyPath = `assets/js/coralite-readiness-${readyShort}.js`
+  outputFiles[readyPath] = {
+    path: readyPath,
+    hashedPath: `coralite-readiness-${readyShort}.js`,
+    text: readyContent
+  }
+  if (trackOutputFile) {
+    trackOutputFile(join(output, readyPath))
+  }
+  const readyAttribs = {
+    type: 'module',
+    src: `${base}${readyPath}`
+  }
+  if (nonce) {
+    readyAttribs.nonce = nonce
+  }
+  const readyScriptEl = createCoraliteElement({
+    type: 'tag',
+    name: 'script',
+    parent: headElement || root,
+    attribs: readyAttribs,
+    children: []
+  })
+  if (headElement) {
+    headElement.children.unshift(readyScriptEl)
+  } else {
+    root.children.unshift(readyScriptEl)
+  }
+  return true
 }
 
 const JAVASCRIPT_URL_ATTRIBUTES = new Set([
