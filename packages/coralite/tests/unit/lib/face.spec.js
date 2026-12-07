@@ -538,4 +538,51 @@ test('Form-Associated Custom Elements (FACE)', async (t) => {
     document.body.removeChild(form)
     document.body.removeChild(otherForm)
   })
+
+  await t.test('Page state initializes form value and checked state', () => {
+    const originalCoralite = globalThis.window.__coralite__
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            value: 'page-value',
+            checked: true
+          }
+        }
+      }
+    }
+    try {
+      const PageStateInputClass = createCoraliteClass({
+        componentId: 'c-page-state-input',
+        formAssociated: true,
+        attributes: {
+          value: { type: String }
+        }
+      })
+      const tag = 'c-page-state-input'
+      customElements.define(tag, PageStateInputClass)
+
+      const el = document.createElement(tag)
+      document.body.appendChild(el)
+
+      assert.equal(el._initialFormValue, 'page-value')
+      assert.equal(el._initialChecked, true)
+      assert.equal(el._internals._formValue, 'page-value')
+
+      const attributed = document.createElement(tag)
+      attributed.setAttribute('value', 'attribute-value')
+      document.body.appendChild(attributed)
+
+      assert.equal(attributed._initialFormValue, 'attribute-value')
+
+      document.body.removeChild(el)
+      document.body.removeChild(attributed)
+    } finally {
+      if (originalCoralite) {
+        globalThis.window.__coralite__ = originalCoralite
+      } else {
+        delete globalThis.window.__coralite__
+      }
+    }
+  })
 })
