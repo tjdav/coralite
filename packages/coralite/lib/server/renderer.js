@@ -4692,6 +4692,9 @@ function collectInlineFindings (node, findings = []) {
     }
     for (const [attribute, value] of Object.entries(attribs)) {
       const attributeName = attribute.toLowerCase()
+      if (/^on[a-z]+$/.test(attributeName) && attributeName !== 'once') {
+        findings.push(`inline event handler "${attributeName}"`)
+      }
       if (!JAVASCRIPT_URL_ATTRIBUTES.has(attributeName)) {
         continue
       }
