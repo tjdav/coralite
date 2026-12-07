@@ -407,15 +407,15 @@ export function injectReadinessScript (root, head, hasScripts, mode = 'productio
  * @param {CoraliteElement | null} head - The head element.
  * @param {Object} importMap - The import map object.
  * @param {string} base - Base URL
- * @param {Object} [options] - Optional settings (e.g. nonce).
+ * @param {Object} [options] - Optional settings (e.g. nonce, noInline).
  * @returns {{ element: CoraliteElement | null, content: string }}
  */
 export function injectImportMap (root, head, importMap, base, options = {}) {
-  // In external (no-inline) mode the inline import map is dropped entirely because
+  // In no-inline mode the inline import map is dropped entirely because
   // inline scripts (including import maps) are not permitted. Coralite's own bundles
   // import relative paths, so the map is redundant; user importMap overrides are
   // warned about by the caller.
-  if (options?.external === true) {
+  if (options?.noInline === true) {
     return {
       element: null,
       content: ''

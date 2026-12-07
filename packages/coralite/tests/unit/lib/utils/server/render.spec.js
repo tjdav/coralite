@@ -101,6 +101,18 @@ describe('render.js', () => {
       assert.strictEqual(head.children.length, 1)
       assert.strictEqual(head.children[0].attribs.type, 'importmap')
     })
+
+    it('should drop the import map in noInline mode', () => {
+      const head = createCoraliteElement({
+        name: 'head',
+        children: []
+      })
+      const root = createCoraliteComponent({ children: [head] })
+      const { element, content } = injectImportMap(root, head, { pkg: '/pkg.js' }, '', { noInline: true })
+      assert.strictEqual(element, null)
+      assert.strictEqual(content, '')
+      assert.strictEqual(head.children.length, 0)
+    })
   })
 
   describe('removeElements', () => {
