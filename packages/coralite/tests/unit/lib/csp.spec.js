@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { calculateHash, calculateSRIDigest, resolveNonce, formatCSPDirectives, injectCSPMeta } from '../../../lib/server/utils/csp.js'
+import { calculateHash, calculateSRIDigest, resolveNonce, formatCSPDirectives, findNoInlineScriptViolations, injectCSPMeta } from '../../../lib/server/utils/csp.js'
 import { CoraliteError } from '../../../lib/shared/errors.js'
 import { createCoraliteElement } from '../../../lib/server/utils/dom.js'
 import { defineConfig } from '../../../lib/server/config.js'
@@ -191,6 +191,47 @@ describe('CSP Utilities & Config Validation', () => {
       })
       assert.ok(!result.includes('img-src'))
       assert.ok(result.includes("default-src 'self'"))
+    })
+
+    it('should strip unsafe-inline from combined script directive strings in noInline mode', () => {
+      const result = formatCSPDirectives(
+        {
+          'script-src': "'self' 'unsafe-inline'",
+          'script-src-elem': ["'unsafe-inline'", 'https://cdn.example.com'],
+          'script-src-attr': "'unsafe-inline'"
+        },
+        { noInline: true }
+      )
+      assert.ok(!result.includes('unsafe-inline'))
+      assert.ok(result.includes("script-src 'self'"))
+      assert.ok(result.includes('script-src-elem https://cdn.example.com'))
+      assert.ok(!result.includes('script-src-attr'))
+    })
+
+    it('should strip nonce and hash sources from script directives in noInline mode', () => {
+      const result = formatCSPDirectives(
+        { 'script-src': ["'nonce-user'", "'sha256-abc'"] },
+        { noInline: true }
+      )
+      assert.equal(result, "script-src 'self'")
+    })
+
+    it('should report forbidden script sources for noInline validation', () => {
+      const violations = findNoInlineScriptViolations({
+        'script-src': "'self' 'unsafe-inline'",
+        'script-src-attr': ["'nonce-abc'"],
+        'img-src': ["'unsafe-inline'"]
+      })
+      assert.deepEqual(violations, [
+        {
+          directive: 'script-src',
+          source: "'unsafe-inline'"
+        },
+        {
+          directive: 'script-src-attr',
+          source: "'nonce-abc'"
+        }
+      ])
     })
   })
 

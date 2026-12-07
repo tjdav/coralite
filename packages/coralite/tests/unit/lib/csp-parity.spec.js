@@ -226,6 +226,110 @@ describe('CSP Renderer Modes & Parity', () => {
     }
   })
 
+  it('noInline rejects forbidden sources in every script directive', async () => {
+    await setupTestProject()
+    try {
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          directives: {
+            'script-src': "'self' 'unsafe-inline'",
+            'script-src-elem': ["'nonce-user'"]
+          },
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      await assert.rejects(
+        () => app.build(null, { incremental: false }),
+        /not permitted when csp.noInline is enabled/
+      )
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline reports external mode and no applied script hashes with a nonce', async () => {
+    await setupTestProject()
+    try {
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          nonce: 'abc123',
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      const [result] = await app.build(null, { incremental: false })
+
+      assert.strictEqual(result.csp.mode, 'external')
+      assert.deepStrictEqual(result.csp.scriptHashes, [])
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline keeps externalizing when csp.enabled is false', async () => {
+    await setupTestProject()
+    try {
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: false,
+          noInline: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      const [result] = await app.build(null, { incremental: false })
+
+      assert.ok(!result.csp)
+      assert.ok(result.content.includes('src="/assets/js/coralite-readiness-'))
+      assert.ok(!result.content.includes('<meta http-equiv="Content-Security-Policy"'))
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline still probes inline code when csp.enabled is false', async () => {
+    await setupTestProject()
+    try {
+      await writeFile(
+        join(tmpDir, 'pages', 'inline.html'),
+        '<!DOCTYPE html><html><head><title>Inline</title></head><body><script>console.log("inline")</script></body></html>'
+      )
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: false,
+          noInline: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      await assert.rejects(
+        () => app.build(null, { incremental: false }),
+        /Inline code cannot be emitted when csp.noInline is enabled/
+      )
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
   it('External Styles Mode bundles inline component styles into external CSS', async () => {
     await setupTestProject()
     try {
