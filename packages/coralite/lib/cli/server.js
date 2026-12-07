@@ -32,6 +32,28 @@ export function buildLiveReloadScript (config) {
 }
 
 /**
+ * Creates the chokidar error handler for the development file watcher.
+ * Warns once when the OS watch limit is exhausted; reports every other error.
+ *
+ * @param {{ onWarning: (message: string) => void, onError: (message: string, error: any) => void }} handlers - Error sinks.
+ * @returns {(error: any) => void} Watcher error handler.
+ */
+export function createWatcherErrorHandler ({ onWarning, onError }) {
+  let enospcWarned = false
+  return (error) => {
+    const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+    if (code === 'ENOSPC') {
+      if (!enospcWarned) {
+        enospcWarned = true
+        onWarning('File watcher limit reached (ENOSPC). Some file changes will not be detected. Increase the OS inotify watch limit (e.g. fs.inotify.max_user_watches) or exclude large directories with dev.watch.ignored in coralite.config.js.')
+      }
+      return
+    }
+    onError('File watcher error', error)
+  }
+}
+
+/**
  * Attaches development routes (live reload SSE and script endpoint) to Express.
  *
  * @param {any} expressApp - Express application instance.
@@ -1147,7 +1169,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
     let watcher = null
 
     if (runMode !== 'test') {
-      const defaultWatchIgnored = ['**/.git/**', '**/node_modules/**']
+      const defaultWatchIgnored = ['**/.git', '**/.git/**', '**/node_modules/**']
       const userWatchIgnored = currentConfig.dev?.watch?.ignored
       let watchIgnored = defaultWatchIgnored
       if (Array.isArray(userWatchIgnored)) {
@@ -1292,8 +1314,6 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         }, 100)
       }
 
-      let enospcWarned = false
-
       watcher
         .on('unlink', async (path) => {
           try {
@@ -1337,17 +1357,10 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
             displayError(`Failed to handle file addition: ${path}`, error)
           }
         })
-        .on('error', (error) => {
-          const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined
-          if (code === 'ENOSPC') {
-            if (!enospcWarned) {
-              enospcWarned = true
-              displayWarning('File watcher limit reached (ENOSPC). Some file changes will not be detected. Increase the OS inotify watch limit (e.g. fs.inotify.max_user_watches) or exclude large directories with dev.watch.ignored in coralite.config.js.')
-            }
-            return
-          }
-          displayError('File watcher error', error)
-        })
+        .on('error', createWatcherErrorHandler({
+          onWarning: displayWarning,
+          onError: displayError
+        }))
     }
 
     const port = await portfinder.getPortPromise({

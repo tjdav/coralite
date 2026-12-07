@@ -181,7 +181,7 @@ export default defineConfig({
                 <td><code>watch</code></td>
                 <td><code>{ ignored?: string | string[] }</code></td>
                 <td><code>{ ignored: ['**/.git/**', '**/node_modules/**'] }</code></td>
-                <td>File watcher options. <code>ignored</code> patterns are merged with defaults. Use to exclude large directories (e.g. generated image trees) and avoid OS file-watch limits (<code>ENOSPC</code>).</td>
+                <td>File watcher options. <code>ignored</code> patterns are merged with the defaults (<code>**/.git</code>, <code>**/.git/**</code>, <code>**/node_modules/**</code>), which cannot be disabled. Use to exclude large directories (e.g. generated image trees) and avoid OS file-watch limits (<code>ENOSPC</code>). Files under <code>public</code> are not watched, so changes there do not trigger a rebuild.</td>
               </tr>
                 </tbody>
                 </table>
