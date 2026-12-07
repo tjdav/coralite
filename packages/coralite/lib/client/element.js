@@ -192,7 +192,7 @@ function isLiveSlot (host, slot) {
   if (!slot || slot.nodeName !== 'SLOT') {
     return false
   }
-  if (typeof host.contains === 'function' && !host.contains(slot)) {
+  if (!host.contains(slot)) {
     return false
   }
   if (isNodeConnected(host) && !isNodeConnected(slot)) {
@@ -4712,7 +4712,9 @@ export class CoraliteElement extends BaseElement {
   _getOwnSlots () {
     let cacheInvalidated = false
     if (this._cachedOwnSlots !== null) {
-      if (this._cachedOwnSlots.every(s => s && s.isConnected && isLiveSlot(this, s))) {
+      // An empty cache is never trusted: the host may have gained its first slot
+      // since the last query, and `[].every(...)` would keep it valid forever.
+      if (this._cachedOwnSlots.length > 0 && this._cachedOwnSlots.every(s => s && s.isConnected && isLiveSlot(this, s))) {
         return this._cachedOwnSlots
       }
 

@@ -629,8 +629,7 @@ describe('Router Plugin Navigate Unit Tests', () => {
     }
 
     await mockWindow.__coralite__.plugins.router.navigate('/auto-wrap')
-    assert.strictEqual(mockOutlet.childNodes[0], liveSlot)
-    assert.deepStrictEqual(liveSlot.childNodes, ['unslotted-page-heading'])
+    assert.deepStrictEqual(mockOutlet.childNodes, ['unslotted-page-heading'])
 
     mockOutlet.childNodes = ['plain-initial']
     globalThis.DOMParser = class {
@@ -660,6 +659,8 @@ describe('Router Plugin Navigate Unit Tests', () => {
     }
 
     await mockWindow.__coralite__.plugins.router.navigate('/slotted-target')
-    assert.deepStrictEqual(mockOutlet.childNodes, ['unwrapped-slot-child'])
+    assert.strictEqual(mockOutlet.childNodes.length, 1)
+    assert.strictEqual(mockOutlet.childNodes[0].nodeName, 'SLOT')
+    assert.deepStrictEqual(mockOutlet.childNodes[0].childNodes, ['unwrapped-slot-child'])
   })
 })

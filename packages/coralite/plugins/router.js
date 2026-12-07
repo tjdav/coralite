@@ -229,6 +229,10 @@ export const routerPlugin = definePlugin({
 
   client: {
     init ({ config, runtime }) {
+      const ELEMENT_NODE = 1
+      const TEXT_NODE = 3
+      const COMMENT_NODE = 8
+
       function updateHead (doc) {
         const newTitle = doc.querySelector('title')
         if (newTitle) {
@@ -279,13 +283,13 @@ export const routerPlugin = definePlugin({
           if (!node) {
             continue
           }
-          if (node.nodeType === 8) {
+          if (node.nodeType === COMMENT_NODE) {
             continue
           }
-          if (node.nodeType === 3 && (!node.textContent || node.textContent.trim().length === 0)) {
+          if (node.nodeType === TEXT_NODE && (!node.textContent || node.textContent.trim().length === 0)) {
             continue
           }
-          if (node.nodeType === 1 && node.nodeName === 'SLOT' && !slotNode) {
+          if (node.nodeType === ELEMENT_NODE && node.nodeName === 'SLOT' && !slotNode) {
             slotNode = node
             continue
           }
@@ -300,12 +304,17 @@ export const routerPlugin = definePlugin({
         }
         const liveSlot = getSingleOutletSlot(outlet)
         const incomingSlot = getSingleOutletSlot(newOutlet)
-        const swapTarget = liveSlot || outlet
-        const sourceContainer = incomingSlot || newOutlet
-        if (liveSlot && typeof liveSlot.removeAttribute === 'function' && liveSlot.hasAttribute?.('data-coralite-fallback')) {
-          liveSlot.removeAttribute('data-coralite-fallback')
+        if (incomingSlot && liveSlot) {
+          if (liveSlot.hasAttribute('data-coralite-fallback')) {
+            liveSlot.removeAttribute('data-coralite-fallback')
+          }
+          liveSlot.replaceChildren(...incomingSlot.childNodes)
+        } else if (incomingSlot) {
+          // Adopt the incoming slot so later navigations have a live slot to preserve.
+          outlet.replaceChildren(incomingSlot)
+        } else {
+          outlet.replaceChildren(...newOutlet.childNodes)
         }
-        swapTarget.replaceChildren(...sourceContainer.childNodes)
         updateHead(doc)
         return true
       }

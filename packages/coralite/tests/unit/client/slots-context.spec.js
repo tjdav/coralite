@@ -502,9 +502,7 @@ describe('Isomorphic slots Helper Context ({ slots })', () => {
       // Second stale detection on the same instance must not warn again (warn-once guard)
       const recachedSlot = document.createElement('slot')
       el.appendChild(recachedSlot)
-      // The invalidated cache is now an empty array, which is treated as valid
-      // until explicitly cleared, so reset it to re-exercise the stale path
-      el._cachedOwnSlots = null
+      // An empty cache is never trusted, so the appended slot is discovered directly.
       const recachedSlots = el._getOwnSlots()
       assert.equal(recachedSlots.length, 1)
       assertSame(el._cachedOwnSlots, recachedSlots)
