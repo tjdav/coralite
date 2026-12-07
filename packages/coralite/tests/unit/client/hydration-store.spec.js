@@ -1,10 +1,24 @@
 import '../setup.js'
-import { describe, it } from 'node:test'
+import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert'
 import { createCoraliteClass } from '../../../lib/client/element.js'
 import { generateClientRuntime } from '../../../lib/client/utils/runtime.js'
 
 describe('Live hydration store', () => {
+  let originalCoralite
+
+  beforeEach(() => {
+    originalCoralite = globalThis.window.__coralite__
+  })
+
+  afterEach(() => {
+    if (originalCoralite) {
+      globalThis.window.__coralite__ = originalCoralite
+    } else {
+      delete globalThis.window.__coralite__
+    }
+  })
+
   it('populates coralite.state.hydration at boot in client runtime', () => {
     const runtimeCode = generateClientRuntime({
       base: '/',
@@ -19,7 +33,6 @@ describe('Live hydration store', () => {
   })
 
   it('_setupState reads from window.__coralite__.state.hydration at component init time', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       state: {
         hydration: {
@@ -52,15 +65,9 @@ describe('Live hydration store', () => {
     assert.deepStrictEqual(el._state.items, [1, 2, 3])
 
     document.body.removeChild(el)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('merges shared page state before component-specific hydration', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       config: {
         page: {
@@ -105,15 +112,9 @@ describe('Live hydration store', () => {
     assert.strictEqual(el._state.event.id, 1)
 
     document.body.removeChild(el)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('explicit attributes override colliding shared page state', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       config: {
         page: {
@@ -162,15 +163,9 @@ describe('Live hydration store', () => {
     assert.strictEqual(el._state.brand, 'Page brand')
 
     document.body.removeChild(el)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('shared page state fills keys without explicit attributes', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       config: {
         page: {
@@ -204,15 +199,9 @@ describe('Live hydration store', () => {
     assert.strictEqual(el._state.extra, 'from page')
 
     document.body.removeChild(el)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('component hydration still overrides shared page state and attributes', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       config: {
         page: {
@@ -253,15 +242,9 @@ describe('Live hydration store', () => {
     assert.strictEqual(el._state.title, 'Hydrated title')
 
     document.body.removeChild(el)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('resolved consumed context overrides shared page state', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       config: {
         page: {
@@ -305,15 +288,9 @@ describe('Live hydration store', () => {
     assert.strictEqual(consumer._state.themeContext, 'dark')
 
     document.body.removeChild(provider)
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('state hydration primitives getHydration, mergeHydration, replaceHydration work as expected', () => {
-    const origCoralite = globalThis.window.__coralite__
 
     globalThis.window.__coralite__ = {
       state: {
@@ -346,15 +323,9 @@ describe('Live hydration store', () => {
     state.replaceHydration(newStore)
     assert.strictEqual(state.getHydration(), newStore)
 
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('a component created after replaceHydration() reads from the new store while prior component is unaffected', () => {
-    const origCoralite = globalThis.window.__coralite__
     globalThis.window.__coralite__ = {
       state: {
         hydration: {
@@ -395,11 +366,6 @@ describe('Live hydration store', () => {
     document.body.removeChild(elOld)
     document.body.removeChild(elNew)
 
-    if (origCoralite) {
-      globalThis.window.__coralite__ = origCoralite
-    } else {
-      delete globalThis.window.__coralite__
-    }
   })
 
   it('generateClientRuntime emits hydration state helpers', () => {
@@ -413,5 +379,48 @@ describe('Live hydration store', () => {
     assert.ok(runtimeCode.includes('coralite.state.getHydration'))
     assert.ok(runtimeCode.includes('coralite.state.mergeHydration'))
     assert.ok(runtimeCode.includes('coralite.state.replaceHydration'))
+  })
+
+  it('keeps the internal error map when page state defines reserved keys', () => {
+    globalThis.window.__coralite__ = {
+      config: {
+        page: {
+          state: {
+            errors: null,
+            error_count: 'page-state'
+          }
+        }
+      },
+      state: {
+        hydration: {}
+      }
+    }
+
+    const CompClass = createCoraliteClass({
+      componentId: 'test-reserved-state-comp',
+      attributes: {
+        count: {
+          type: Number,
+          transform: () => {
+            throw new Error('bad count')
+          }
+        }
+      }
+    })
+
+    const tag = 'test-reserved-state-elem'
+    if (!customElements.get(tag)) {
+      customElements.define(tag, CompClass)
+    }
+
+    const el = document.createElement(tag)
+    el.setAttribute('count', '1')
+    document.body.appendChild(el)
+
+    assert.strictEqual(typeof el._state.errors, 'object')
+    assert.strictEqual(el._state.errors.count, 'bad count.')
+    assert.strictEqual(el._state.error_count, 'bad count.')
+
+    document.body.removeChild(el)
   })
 })
