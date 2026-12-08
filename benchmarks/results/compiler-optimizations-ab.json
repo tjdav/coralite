@@ -1,0 +1,50 @@
+{
+  "taskId": "compiler-optimizations-ab",
+  "phase": "after",
+  "runAt": "2026-12-08T00:00:00.000Z",
+  "machine": {
+    "os": "linux",
+    "nodeVersion": "v24.16.0"
+  },
+  "method": "Built the same app twice from the same source revision, changing only compilerOptimizations. Sizes are the sum of every emitted dist/assets/js file. JFB app: benchmarks/js-framework-benchmark/coralite. Token-heavy fixture: 63 instances of a component with one getter token and one ref, matching the shape used by the hydration-payload suite.",
+  "variants": [
+    {
+      "app": "jfb-canonical",
+      "compilerOptimizations": "all",
+      "useTemplateCloning": false,
+      "jsRawKB": 132.1,
+      "jsGzipKB": 39.1,
+      "jsBrotliKB": 33.7
+    },
+    {
+      "app": "jfb-canonical",
+      "compilerOptimizations": "none",
+      "useTemplateCloning": false,
+      "jsRawKB": 131.3,
+      "jsGzipKB": 39.0,
+      "jsBrotliKB": 33.6
+    },
+    {
+      "app": "token-heavy-63-instances",
+      "compilerOptimizations": "all",
+      "htmlRawKB": 38,
+      "htmlGzipKB": 5.1,
+      "jsRawKB": 456.2,
+      "jsGzipKB": 53.2
+    },
+    {
+      "app": "token-heavy-63-instances",
+      "compilerOptimizations": "none",
+      "htmlRawKB": 38,
+      "htmlGzipKB": 5.1,
+      "jsRawKB": 454.8,
+      "jsGzipKB": 53
+    }
+  ],
+  "scriptTime": {
+    "measured": false,
+    "reason": "The canonical JFB app template only declares static markup and refs, so it has no token bindings or updaters for compilerOptimizations to affect; any script-time delta would be noise. Measuring the flag on a token-heavy app needs a browser harness variant that does not exist yet."
+  },
+  "conclusion": "compilerOptimizations: 'all' costs 0.8 KB raw / 0.1 KB brotli on the JFB app and 1.4 KB raw / 0.2 KB gzip on a token-heavy fixture. No runtime benefit has been demonstrated.",
+  "policy": "Informational only. Do not change the default this cycle; a default change needs its own task with full JFB size and script evidence."
+}

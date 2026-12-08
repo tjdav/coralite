@@ -1,0 +1,200 @@
+{
+  "timestamp": "2026-10-23T17:10:10.673Z",
+  "environment": {
+    "node": "v24.16.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "suites": {
+    "dom-reactivity": {
+      "coralite": {
+        "create1k": 29.4,
+        "replace1k": 33,
+        "update10th": 8.9,
+        "swapRows": 2,
+        "clear": 3.1,
+        "heapMB": 1.6
+      },
+      "svelte": {
+        "create1k": 35.5,
+        "replace1k": 39.7,
+        "update10th": 9.9,
+        "swapRows": 3,
+        "clear": 2.9,
+        "heapMB": 3.72
+      },
+      "react": {
+        "create1k": 35.5,
+        "replace1k": 45.1,
+        "update10th": 12.9,
+        "swapRows": 35.9,
+        "clear": 7.9,
+        "heapMB": 3.6
+      },
+      "vue": {
+        "create1k": 36.6,
+        "replace1k": 37.1,
+        "update10th": 11.2,
+        "swapRows": 4.2,
+        "clear": 3.9,
+        "heapMB": 3.12
+      },
+      "vanilla": {
+        "create1k": 34.1,
+        "replace1k": 30.8,
+        "update10th": 9,
+        "swapRows": 2,
+        "clear": 2.5,
+        "heapMB": 1.38
+      }
+    },
+    "bundle-hydration": {
+      "coraliteDynamic": {
+        "rawKB": 78.1,
+        "gzipKB": 21.1,
+        "hydrationMS": 2.5,
+        "ttiMS": 61.41
+      },
+      "coraliteStatic": {
+        "rawKB": 0,
+        "gzipKB": 0,
+        "hydrationMS": 0,
+        "ttiMS": 0
+      },
+      "react": {
+        "rawKB": 190.3,
+        "gzipKB": 59.4,
+        "hydrationMS": 0.8,
+        "ttiMS": 78.79
+      },
+      "vue": {
+        "rawKB": 76.7,
+        "gzipKB": 30.7,
+        "hydrationMS": 3.6,
+        "ttiMS": 61.82
+      },
+      "svelte": {
+        "rawKB": 48.1,
+        "gzipKB": 18.2,
+        "hydrationMS": 1.8,
+        "ttiMS": 61.68
+      }
+    },
+    "ssrThroughput": {
+      "100_pages": {
+        "totalPages": 100,
+        "totalDurationMS": 98.6,
+        "pagesPerSec": 1014.2,
+        "avgLatencyMS": 0.99,
+        "heapUsedMB": 5.5
+      },
+      "1000_pages": {
+        "totalPages": 1000,
+        "totalDurationMS": 612.6,
+        "pagesPerSec": 1632.4,
+        "avgLatencyMS": 0.61,
+        "heapUsedMB": 22.4
+      },
+      "10000_pages": {
+        "totalPages": 10000,
+        "totalDurationMS": 4989.2,
+        "pagesPerSec": 2004.3,
+        "avgLatencyMS": 0.5,
+        "heapUsedMB": 215.6
+      }
+    },
+    "internal": [
+      {
+        "benchmark": "Coralite Token Replace (textNode)",
+        "opsPerSec": 15636651,
+        "avgLatencyNs": 64,
+        "speedup": 1
+      },
+      {
+        "benchmark": "Native String.prototype.replace (regex)",
+        "opsPerSec": 11123740,
+        "avgLatencyNs": 89.9,
+        "speedup": 0.71
+      },
+      {
+        "benchmark": "Coralite Token Replace (attribute)",
+        "opsPerSec": 13882078,
+        "avgLatencyNs": 72,
+        "speedup": 0.89
+      },
+      {
+        "benchmark": "Coralite Read-Only Proxy (Deep Read)",
+        "opsPerSec": 4863689,
+        "avgLatencyNs": 205.6,
+        "speedup": 1
+      },
+      {
+        "benchmark": "Standard Flat Object Read (Deep Read)",
+        "opsPerSec": 2315777711,
+        "avgLatencyNs": 0.4,
+        "speedup": 476.14
+      },
+      {
+        "benchmark": "Eager Recursive Proxy (Deep Read)",
+        "opsPerSec": 5689084,
+        "avgLatencyNs": 175.8,
+        "speedup": 1.17
+      },
+      {
+        "benchmark": "Optimized Object.setPrototypeOf AST Element Creation",
+        "opsPerSec": 1688517,
+        "avgLatencyNs": 592.2,
+        "speedup": 1
+      },
+      {
+        "benchmark": "Legacy Object.defineProperties AST Element Creation",
+        "opsPerSec": 1029808,
+        "avgLatencyNs": 971.1,
+        "speedup": 0.61
+      }
+    ],
+    "stress-lifecycle": {
+      "islandScaling": {
+        "coralite-selective": {
+          "rawKB": 77.4,
+          "gzipKB": 20.8,
+          "hydrationMS": 0.1
+        },
+        "coralite-dynamic": {
+          "rawKB": 77.4,
+          "gzipKB": 20.8,
+          "hydrationMS": 0
+        },
+        "react": {
+          "rawKB": 189.5,
+          "gzipKB": 59.1,
+          "hydrationMS": 0.7
+        },
+        "vue": {
+          "rawKB": 76,
+          "gzipKB": 30.4,
+          "hydrationMS": 4.8
+        },
+        "svelte": {
+          "rawKB": 49.6,
+          "gzipKB": 18.7,
+          "hydrationMS": 2.3
+        }
+      },
+      "streaming": {
+        "totalUpdates": 300,
+        "avgBatchLatencyMS": 0.026,
+        "droppedFrames": 141,
+        "peakCpuTimeMS": 3027.5
+      },
+      "lifecycle": {
+        "cycles": 50,
+        "componentsPerCycle": 1000,
+        "initialHeapMB": 1.09,
+        "finalHeapMB": 1.4,
+        "netRetentionMB": 0.31,
+        "passed": true
+      }
+    }
+  }
+}

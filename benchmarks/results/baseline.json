@@ -1,41 +1,46 @@
 {
   "taskId": "baseline",
   "phase": "baseline",
-  "commit": "9ff78dd",
-  "runAt": "2026-10-14T16:09:34.157Z",
+  "commit": "cb676fa2",
+  "source": {
+    "suiteHash": "2cdfb30fc65d",
+    "dirty": true,
+    "dirtyEntries": 14
+  },
+  "runAt": "2026-12-08T20:48:12.106Z",
   "machine": {
-    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
-    "cores": 4,
-    "os": "Linux 6.8.0",
-    "nodeVersion": "v22.22.1"
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
   },
   "results": {
-    "dom-reactivity": {
-      "create1k": 62.7,
-      "replace1k": 75.9,
-      "update10th": 18.2,
-      "swapRows": 8.4,
-      "clear": 6.4,
-      "heapMB": 1.58
-    },
     "bundle-hydration": {
-      "rawJsKb": 72,
-      "gzipJsKb": 19.1,
-      "hydrationMs": 4.7,
-      "ttiMs": 151.85
+      "rawJsKb": 85.5,
+      "gzipJsKb": 23.1,
+      "hydrationMs": 3.6,
+      "ttiMs": 82.22
     },
-    "ssrThroughput": {
-      "100": {
-        "durationMs": 425.8,
-        "throughputPagesPerSec": 234.9
+    "hydration-payload": {
+      "dynamic": {
+        "htmlRawKb": 41.6,
+        "htmlGzipKb": 5.5,
+        "hydrationRawKb": 8.1,
+        "hydrationGzipKb": 0.7,
+        "jsRawKb": 456.2,
+        "jsGzipKb": 53.2,
+        "instances": 63,
+        "bytesPerInstance": 131
       },
-      "1000": {
-        "durationMs": 2691.1,
-        "throughputPagesPerSec": 371.6
-      },
-      "10000": {
-        "durationMs": 34541.1,
-        "throughputPagesPerSec": 289.5
+      "static": {
+        "htmlRawKb": 23,
+        "htmlGzipKb": 3.5,
+        "hydrationRawKb": 0,
+        "hydrationGzipKb": 0,
+        "jsRawKb": 455.5,
+        "jsGzipKb": 53.1,
+        "instances": 0,
+        "bytesPerInstance": 0
       }
     }
   }
