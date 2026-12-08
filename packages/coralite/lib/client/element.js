@@ -2335,6 +2335,35 @@ export class CoraliteElement extends BaseElement {
    * @protected
    */
   /**
+   * Reports a reactive error through the coralite-error event and emit channel.
+   *
+   * @param {Error} err - Error to report.
+   * @protected
+   */
+  _reportReactiveError (err) {
+    let CustomEventCtor = null
+    if (typeof window !== 'undefined' && window.CustomEvent) {
+      CustomEventCtor = window.CustomEvent
+    } else if (typeof CustomEvent !== 'undefined') {
+      CustomEventCtor = CustomEvent
+    }
+
+    if (CustomEventCtor && typeof this.dispatchEvent === 'function') {
+      this.dispatchEvent(new CustomEventCtor('coralite-error', {
+        bubbles: true,
+        composed: true,
+        detail: { error: err }
+      }))
+    }
+
+    /** @type {any} */
+    const self = this
+    if (typeof self.emit === 'function') {
+      self.emit('coralite-error', { error: err })
+    }
+  }
+
+  /**
    * Trips the circuit breaker when an infinite reactivity loop is detected.
    * @param {string} reason - Description of why the circuit breaker tripped.
    * @protected
@@ -2371,26 +2400,7 @@ export class CoraliteElement extends BaseElement {
     )
 
     console.error('Coralite Reactive Cascade Error:', err)
-    let CustomEventCtor = null
-    if (typeof window !== 'undefined' && window.CustomEvent) {
-      CustomEventCtor = window.CustomEvent
-    } else if (typeof CustomEvent !== 'undefined') {
-      CustomEventCtor = CustomEvent
-    }
-
-    if (CustomEventCtor && typeof this.dispatchEvent === 'function') {
-      this.dispatchEvent(new CustomEventCtor('coralite-error', {
-        bubbles: true,
-        composed: true,
-        detail: { error: err }
-      }))
-    }
-
-    /** @type {any} */
-    const self = this
-    if (typeof self.emit === 'function') {
-      self.emit('coralite-error', { error: err })
-    }
+    this._reportReactiveError(err)
   }
 
   /**
@@ -2449,27 +2459,7 @@ export class CoraliteElement extends BaseElement {
       })
 
       console.error('Coralite Observer Error:', err)
-
-      let CustomEventCtor = null
-      if (typeof window !== 'undefined' && window.CustomEvent) {
-        CustomEventCtor = window.CustomEvent
-      } else if (typeof CustomEvent !== 'undefined') {
-        CustomEventCtor = CustomEvent
-      }
-
-      if (CustomEventCtor && typeof this.dispatchEvent === 'function') {
-        this.dispatchEvent(new CustomEventCtor('coralite-error', {
-          bubbles: true,
-          composed: true,
-          detail: { error: err }
-        }))
-      }
-
-      /** @type {any} */
-      const self = this
-      if (typeof self.emit === 'function') {
-        self.emit('coralite-error', { error: err })
-      }
+      this._reportReactiveError(err)
 
       if (isDev) {
         throw err
@@ -5112,22 +5102,7 @@ export class CoraliteElement extends BaseElement {
       signal: this._abortController.signal,
       store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined,
       refs (id) {
-        const refId = self._state[`ref_${id}`]
-        if (!refId && typeof refId !== 'string') {
-          return null
-        }
-
-        if (self.getAttribute('ref') === refId || self.getAttribute('ref') === id) {
-          return self
-        }
-
-        let node = self.querySelector(`[ref="${refId}"]`)
-
-        if (!node) {
-          node = findOwnedRefNode(self, id, refId, self._instanceId)
-        }
-
-        return node
+        return self._resolveRef(id)
       },
       observe,
       emit,
@@ -5254,18 +5229,7 @@ export class CoraliteElement extends BaseElement {
             if (typeof prop !== 'string') {
               return undefined
             }
-            const refId = self._state[`ref_${prop}`]
-            if (!refId && typeof refId !== 'string') {
-              return null
-            }
-            if (self.getAttribute('ref') === refId || self.getAttribute('ref') === prop) {
-              return self
-            }
-            let node = self.querySelector(`[ref="${refId}"]`)
-            if (!node) {
-              node = findOwnedRefNode(self, prop, refId, self._instanceId)
-            }
-            return node
+            return self._resolveRef(prop)
           },
           ownKeys () {
             if (!self._refsKeysObserver && typeof MutationObserver !== 'undefined') {
