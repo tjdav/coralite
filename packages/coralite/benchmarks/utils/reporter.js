@@ -59,7 +59,10 @@ const HEADER_LABELS = {
   loadSpreadMs: 'Load Spread (ms)',
   saveSpreadMs: 'Save Spread (ms)',
   warmSpreadMs: 'Warm Spread (ms)',
-  editSpreadMs: 'Edit Spread (ms)'
+  editSpreadMs: 'Edit Spread (ms)',
+  medianMs: 'Median (ms)',
+  spreadMs: 'Spread (ms)',
+  iterations: 'Iterations'
 }
 
 /**

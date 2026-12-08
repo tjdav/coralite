@@ -1,0 +1,35 @@
+{
+  "taskId": "fe-lists-store-ab",
+  "runAt": "2026-12-08T00:00:00.000Z",
+  "suite": "10-lists-store",
+  "method": "Ran the 10-lists-store suite (median of 51 iterations, two repetitions) against a worktree of HEAD and against the candidate rewrite that replaced the store's Map<key, item> + array with a single array + Map<key, index>. All timings in milliseconds.",
+  "before": {
+    "set1k": [0.3, 0.19],
+    "set10k": [2.43, 2.28],
+    "update100": [0.04, 0.06],
+    "swap": [0, 0],
+    "remove100": [0.02, 0.03],
+    "append1k": [0.22, 0.14],
+    "clear": [0, 0]
+  },
+  "candidate": {
+    "set1k": [0.2, 0.25],
+    "set10k": [2.42, 2.04],
+    "update100": [0.02, 0.02],
+    "swap": [0, 0],
+    "remove100": [1.17, 1.18],
+    "append1k": [0.21, 0.18],
+    "clear": [0, 0]
+  },
+  "afterRevert": {
+    "set1k": 0.19,
+    "set10k": 2.38,
+    "update100": 0.04,
+    "swap": 0,
+    "remove100": 0.03,
+    "append1k": 0.17,
+    "clear": 0
+  },
+  "conclusion": "The index-map hypothesis was falsified. update improves by at most 0.02-0.04 ms (noise level) while bulk remove regresses from ~0.03 ms to ~1.18 ms for 100 removals: every splice forces a full reindex of the Map, which costs far more than the pointer-comparison indexOf it replaces at realistic list sizes. set, swap, append and clear are unchanged.",
+  "decision": "Reverted to Map<key, item> + array. The 10-lists-store suite and the characterization tests remain as regression coverage."
+}
