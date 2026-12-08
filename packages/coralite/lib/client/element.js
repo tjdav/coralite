@@ -1565,21 +1565,9 @@ export class CoraliteElement extends BaseElement {
       }
     }
 
-    this._initialFormValue = target.value !== undefined
-      ? target.value
-      : (this.getAttribute('value') ?? options.attributes?.value?.default ?? options.defaultValues?.value ?? null)
-
-    this._initialChecked = target.checked !== undefined
-      ? target.checked
-      : (this.hasAttribute('checked') || Boolean(options.attributes?.checked?.default) || Boolean(options.defaultValues?.checked))
-
     if (this._pendingDisabled !== undefined) {
       target.disabled = this._pendingDisabled
       this._pendingDisabled = undefined
-    }
-
-    if (this._internals && typeof this._internals.setFormValue === 'function' && target.value !== undefined) {
-      this._internals.setFormValue(target.value)
     }
 
     // Shared page state is an ambient fallback: explicit attributes, consumed
@@ -1674,6 +1662,20 @@ export class CoraliteElement extends BaseElement {
       Object.assign(target, store[this._instanceId])
     } else if (this._hydrationData && this._hydrationData[this._instanceId]) {
       Object.assign(target, this._hydrationData[this._instanceId])
+    }
+
+    // Form internals reflect the effective initial state after every initial source
+    // (defaults, page state, attributes, consumed context, hydration).
+    this._initialFormValue = target.value !== undefined
+      ? target.value
+      : (this.getAttribute('value') ?? options.attributes?.value?.default ?? options.defaultValues?.value ?? null)
+
+    this._initialChecked = target.checked !== undefined
+      ? target.checked
+      : (this.hasAttribute('checked') || Boolean(options.attributes?.checked?.default) || Boolean(options.defaultValues?.checked))
+
+    if (this._internals && typeof this._internals.setFormValue === 'function' && target.value !== undefined) {
+      this._internals.setFormValue(target.value)
     }
 
     // Trigger Before-Render hooks BEFORE state is proxied, allowing plugins to inject reactive data
