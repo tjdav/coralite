@@ -68,6 +68,62 @@ function isPathExcluded (entry, relativePath, pathname, exclude, globMatchers = 
  */
 
 /**
+ * Walks a directory tree yielding HTML file entries.
+ *
+ * @param {Object} options - Walk options.
+ * @param {string} options.path - Directory to walk.
+ * @param {boolean} [options.recursive=false] - Whether to recurse into subdirectories.
+ * @param {string[]} [options.exclude=[]] - Files or directories to exclude.
+ * @param {boolean} [options.discoverOnly=false] - Whether to skip reading file content.
+ * @param {string} [options.rootPath] - Root path for relative exclusion matching.
+ * @param {Array<(path: string) => boolean>} [options.globMatchers] - Precompiled picomatch matchers.
+ * @yields {Promise<{ path: { pathname: string, filename: string, dirname: string }, read: () => Promise<string|undefined> }>}
+ */
+async function* walkHtmlEntries ({ path, recursive = false, exclude = [], discoverOnly = false, rootPath = path, globMatchers = null }) {
+  const compiledMatchers = globMatchers || exclude
+    .filter(p => typeof p === 'string' && (p.includes('*') || p.includes('?')))
+    .map(p => picomatch(p, { dot: true }))
+
+  const entries = await readdir(path, { withFileTypes: true })
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]
+
+    // Skip hidden files/directories starting with dot
+    if (entry.name.startsWith('.')) {
+      continue
+    }
+
+    const pathname = join(entry.parentPath, entry.name)
+    const relativePath = pathname.replace(rootPath + '/', '')
+
+    if (isPathExcluded(entry, relativePath, pathname, exclude, compiledMatchers)) {
+      continue
+    }
+
+    if (entry.isDirectory() && recursive) {
+      yield* walkHtmlEntries({
+        path: pathname,
+        recursive,
+        exclude,
+        discoverOnly,
+        rootPath,
+        globMatchers: compiledMatchers
+      })
+    } else if (entry.isFile() && extname(entry.name).toLowerCase() === '.html') {
+      yield {
+        path: {
+          pathname,
+          filename: entry.name,
+          dirname: dirname(pathname)
+        },
+        read: () => (discoverOnly ? Promise.resolve(undefined) : readFile(pathname, { encoding: 'utf8' }))
+      }
+    }
+  }
+}
+
+/**
  * Get HTML
  * @param {Object} options - Options for searching HTML files
  * @param {string} options.path - Path to the directory containing HTML files
@@ -114,61 +170,24 @@ export async function getHtmlFiles ({
   })
 
   const taskLimit = limit || pLimit(availableParallelism())
-  const compiledMatchers = globMatchers || exclude
-    .filter(p => typeof p === 'string' && (p.includes('*') || p.includes('?')))
-    .map(p => picomatch(p, { dot: true }))
-
-  const entries = await readdir(path, { withFileTypes: true })
   const tasks = []
 
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]
-
-    // Skip hidden files/directories starting with dot
-    if (entry.name.startsWith('.')) {
-      continue
-    }
-
-    const pathname = join(entry.parentPath, entry.name)
-
-    // Calculate relative path from root for exclusion checking
-    const relativePath = pathname.replace(rootPath + '/', '')
-
-    if (isPathExcluded(entry, relativePath, pathname, exclude, compiledMatchers)) {
-      continue
-    }
-
-    if (entry.isDirectory() && recursive) {
-      tasks.push(getHtmlFiles({
-        path: pathname,
+  for await (const entry of walkHtmlEntries({
+    path,
+    recursive,
+    exclude,
+    discoverOnly,
+    rootPath,
+    globMatchers
+  })) {
+    tasks.push(taskLimit(async () => {
+      await resultCollection.setItem({
         type,
-        recursive,
-        exclude,
-        discoverOnly,
-        onFileSet,
-        onFileUpdate,
-        onFileDelete,
-        collection: resultCollection,
-        limit: taskLimit,
-        rootPath,
-        globMatchers: compiledMatchers
-      }))
-    } else if (entry.isFile() && extname(entry.name).toLowerCase() === '.html') {
-      tasks.push(taskLimit(async () => {
-        const content = discoverOnly ? undefined : await readFile(pathname, { encoding: 'utf8' })
-
-        await resultCollection.setItem({
-          type,
-          content,
-          virtual: false,
-          path: {
-            pathname: pathname,
-            filename: entry.name,
-            dirname: dirname(pathname)
-          }
-        })
-      }))
-    }
+        content: await entry.read(),
+        virtual: false,
+        path: entry.path
+      })
+    }))
   }
 
   await Promise.all(tasks)
@@ -199,49 +218,19 @@ export async function* discoverHtmlFiles ({
   rootPath = path,
   globMatchers = null
 }) {
-  const compiledMatchers = globMatchers || exclude
-    .filter(p => typeof p === 'string' && (p.includes('*') || p.includes('?')))
-    .map(p => picomatch(p, { dot: true }))
-
-  const entries = await readdir(path, { withFileTypes: true })
-
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]
-
-    if (entry.name.startsWith('.')) {
-      continue
-    }
-
-    const pathname = join(entry.parentPath, entry.name)
-    const relativePath = pathname.replace(rootPath + '/', '')
-
-    if (isPathExcluded(entry, relativePath, pathname, exclude, compiledMatchers)) {
-      continue
-    }
-
-    if (entry.isDirectory() && recursive) {
-      yield* discoverHtmlFiles({
-        path: pathname,
-        type,
-        recursive,
-        exclude,
-        discoverOnly,
-        rootPath,
-        globMatchers: compiledMatchers
-      })
-    } else if (entry.isFile() && extname(entry.name).toLowerCase() === '.html') {
-      const content = discoverOnly ? undefined : await readFile(pathname, { encoding: 'utf8' })
-
-      yield {
-        type,
-        content,
-        virtual: false,
-        path: {
-          pathname: pathname,
-          filename: entry.name,
-          dirname: dirname(pathname)
-        }
-      }
+  for await (const entry of walkHtmlEntries({
+    path,
+    recursive,
+    exclude,
+    discoverOnly,
+    rootPath,
+    globMatchers
+  })) {
+    yield {
+      type,
+      content: await entry.read(),
+      virtual: false,
+      path: entry.path
     }
   }
 }

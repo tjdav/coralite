@@ -5,7 +5,7 @@ import { parseHTML } from './parse.js'
 import { isCoraliteNode } from '../../shared/types.js'
 import { CoraliteError } from '../../shared/errors.js'
 import { createCoraliteTextNode, relinkChildren } from './dom.js'
-import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState } from '../../shared/tags.js'
+import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState, isFalsyBooleanAttributeValue, isFalsyAriaValue } from '../../shared/tags.js'
 
 /**
  * @import {
@@ -209,23 +209,6 @@ export function findAndExtractScript (code) {
   let result = null
   const components = new Set()
 
-  const findHTMLComponents = (node, ancestors = []) => {
-    if (node.type === 'Literal' && typeof node.value === 'string') {
-      extractFromHTMLString(node.value, components)
-    } else if (node.type === 'TemplateLiteral') {
-      for (const element of node.quasis) {
-        if (element.value && element.value.cooked) {
-          extractFromHTMLString(element.value.cooked, components)
-        }
-      }
-    } else {
-      const values = resolveStringValues(node, ancestors)
-      for (const val of values) {
-        extractFromHTMLString(val, components)
-      }
-    }
-  }
-
   const transformClientNode = (clientValue, clientMethod = false, keyLoc = null) => {
     let startLine = clientValue.loc ? clientValue.loc.start.line - 1 : 0
     let prefix = ''
@@ -265,7 +248,7 @@ export function findAndExtractScript (code) {
           assignNode.left.property.type === 'Identifier' &&
           (assignNode.left.property.name === 'innerHTML' || assignNode.left.property.name === 'outerHTML')
         ) {
-          findHTMLComponents(assignNode.right, ancestorsInClient)
+          collectHTMLComponents(assignNode.right, ancestorsInClient, components)
           replacements.push({
             start: assignNode.right.start - clientValue.start,
             end: assignNode.right.start - clientValue.start,
@@ -319,7 +302,7 @@ export function findAndExtractScript (code) {
         ) {
           const arg = callNode.arguments[1]
           if (arg) {
-            findHTMLComponents(arg, ancestorsInClient)
+            collectHTMLComponents(arg, ancestorsInClient, components)
             replacements.push({
               start: arg.start - clientValue.start,
               end: arg.start - clientValue.start,
@@ -371,7 +354,7 @@ export function findAndExtractScript (code) {
         node.left.property.type === 'Identifier' &&
         (node.left.property.name === 'innerHTML' || node.left.property.name === 'outerHTML')
       ) {
-        findHTMLComponents(node.right, ancestors)
+        collectHTMLComponents(node.right, ancestors, components)
       }
     },
     CallExpression (node, ancestors) {
@@ -405,7 +388,7 @@ export function findAndExtractScript (code) {
       ) {
         const arg = node.arguments[1]
         if (arg) {
-          findHTMLComponents(arg, ancestors)
+          collectHTMLComponents(arg, ancestors, components)
         }
       }
 
@@ -1327,7 +1310,7 @@ export function replaceToken ({
     const attrLower = attribute ? attribute.toLowerCase() : ''
     if (BOOLEAN_ATTRIBUTES.has(attrLower) && (node.attribs[attribute] || '').trim() === content) {
       // @ts-ignore
-      const isFalsy = value === 'false' || value === 'null' || value === 'undefined' || value === '0' || value === 0 || value === '' || value === false || value === null || value === undefined
+      const isFalsy = isFalsyBooleanAttributeValue(value)
 
       if (isFalsy) {
         delete node.attribs[attribute]
@@ -1344,7 +1327,7 @@ export function replaceToken ({
         }
       } else {
         // @ts-ignore
-        const isFalsy = value === 'false' || value === 'null' || value === 'undefined' || value === '' || value === false || value === null || value === undefined
+        const isFalsy = isFalsyAriaValue(value)
 
         if (isFalsy) {
           delete node.attribs[attribute]

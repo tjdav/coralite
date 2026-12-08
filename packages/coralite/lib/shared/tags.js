@@ -73,6 +73,26 @@ export function isAriaBooleanState (name) {
 }
 
 /**
+ * Whether a value removes a standard boolean attribute when rendered.
+ * `'0'` and `0` are treated as falsy for authoring convenience.
+ * @param {any} value - Attribute value.
+ * @returns {boolean}
+ */
+export function isFalsyBooleanAttributeValue (value) {
+  return value === 'false' || value === 'null' || value === 'undefined' || value === '0' || value === 0 || value === '' || value === false || value === null || value === undefined
+}
+
+/**
+ * Whether a value removes a non-boolean ARIA attribute when rendered.
+ * Numeric zero is a meaningful ARIA value (e.g. `aria-valuenow="0"`) and is kept.
+ * @param {any} value - Attribute value.
+ * @returns {boolean}
+ */
+export function isFalsyAriaValue (value) {
+  return value === 'false' || value === 'null' || value === 'undefined' || value === '' || value === false || value === null || value === undefined
+}
+
+/**
  * Resolves the string value for an ARIA boolean/tri-state attribute.
  * Returns null if the attribute should be removed.
  * @param {any} value - Attribute value.

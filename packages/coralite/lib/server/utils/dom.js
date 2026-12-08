@@ -489,6 +489,28 @@ CoraliteElementPrototype.appendChild = function (node) {
 }
 
 /**
+ * Converts string entries to text nodes and detaches parented nodes before insertion.
+ * @param {any[]} nodes - Nodes or strings.
+ * @returns {any[]} Prepared nodes.
+ */
+function prepareNodes (nodes) {
+  const preparedNodes = []
+  for (let i = 0; i < nodes.length; i++) {
+    let node = nodes[i]
+    if (typeof node === 'string') {
+      node = createCoraliteTextNode({
+        type: 'text',
+        data: node
+      })
+    } else if (node.parent) {
+      node.remove()
+    }
+    preparedNodes.push(node)
+  }
+  return preparedNodes
+}
+
+/**
  * Inserts a set of Node objects or string objects after the last child of the Element.
  * @param {...(any)} nodes - The nodes or strings to append
  */
@@ -513,19 +535,7 @@ CoraliteElementPrototype.prepend = function (...nodes) {
   if (!this.children) {
     this.children = []
   }
-  const preparedNodes = []
-  for (let i = 0; i < nodes.length; i++) {
-    let node = nodes[i]
-    if (typeof node === 'string') {
-      node = createCoraliteTextNode({
-        type: 'text',
-        data: node
-      })
-    } else if (node.parent) {
-      node.remove()
-    }
-    preparedNodes.push(node)
-  }
+  const preparedNodes = prepareNodes(nodes)
   this.children.unshift(...preparedNodes)
   relinkChildren(this)
 }
@@ -575,19 +585,7 @@ CoraliteElementPrototype.replaceWith = function (...nodes) {
 
   this.remove()
 
-  const preparedNodes = []
-  for (let i = 0; i < nodes.length; i++) {
-    let node = nodes[i]
-    if (typeof node === 'string') {
-      node = createCoraliteTextNode({
-        type: 'text',
-        data: node
-      })
-    } else if (node.parent) {
-      node.remove()
-    }
-    preparedNodes.push(node)
-  }
+  const preparedNodes = prepareNodes(nodes)
 
   parent.children.splice(index, 0, ...preparedNodes)
   relinkChildren(parent)
@@ -607,19 +605,7 @@ CoraliteElementPrototype.before = function (...nodes) {
     return
   }
 
-  const preparedNodes = []
-  for (let i = 0; i < nodes.length; i++) {
-    let node = nodes[i]
-    if (typeof node === 'string') {
-      node = createCoraliteTextNode({
-        type: 'text',
-        data: node
-      })
-    } else if (node.parent) {
-      node.remove()
-    }
-    preparedNodes.push(node)
-  }
+  const preparedNodes = prepareNodes(nodes)
 
   parent.children.splice(index, 0, ...preparedNodes)
   relinkChildren(parent)
@@ -639,19 +625,7 @@ CoraliteElementPrototype.after = function (...nodes) {
     return
   }
 
-  const preparedNodes = []
-  for (let i = 0; i < nodes.length; i++) {
-    let node = nodes[i]
-    if (typeof node === 'string') {
-      node = createCoraliteTextNode({
-        type: 'text',
-        data: node
-      })
-    } else if (node.parent) {
-      node.remove()
-    }
-    preparedNodes.push(node)
-  }
+  const preparedNodes = prepareNodes(nodes)
 
   parent.children.splice(index + 1, 0, ...preparedNodes)
   relinkChildren(parent)
