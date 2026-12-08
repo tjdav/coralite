@@ -381,45 +381,27 @@ export async function evaluateDevelopment ({
     throw new CoraliteError('SourceTextModule is not available. Please run Node.js with --experimental-vm-modules to use Development mode.')
   }
 
-  const serverStore = app?.options?.store ? createServerStore(app.options.store) : undefined
-  const reactiveStore = app?.options?.store ? createStore(app.options.store) : undefined
-
-  const context = {
-    state: state || {},
-    page,
-    route: route || page?.route,
-    root,
+  const {
+    context,
+    serverUtils,
+    virtualWindow,
+    createExecutionErrorFn,
+    cachedBoundPlugins
+  } = await createEvaluationContext({
     module,
-    id: contextId,
+    state,
+    page,
+    route,
+    root,
+    contextId,
     session,
-    app,
     noHydration,
-    contextFrames,
-    isServer: true,
-    isClient: false,
-    store: serverStore,
-    serverStore,
-    reactiveStore
-  }
-
-  const serverUtils = {
-    ...serverUtilsBase,
-    ...source.utils
-  }
-
-  const virtualWindow = serverUtilsBase.createVirtualWindow(context)
-  context.window = virtualWindow
-  context.document = virtualWindow.document
-
-  const bindPluginsFn = bindPlugins || (async () => ({}))
-  const createExecutionErrorFn = createExecutionError || ((err) => err)
-
-  const cachedBoundPlugins = await bindPluginsFn(source?.plugins || {}, context)
-
-  if (session && session.source) {
-    session.source.currentSourceContextId = contextId
-    session.source.contextInstances[contextId] = context
-  }
+    app,
+    source,
+    bindPlugins,
+    createExecutionError,
+    contextFrames
+  })
 
   const boundDefineComponent = (options) => (defineComponent ? defineComponent(options, symmetricalContext) : options)
 
@@ -562,6 +544,89 @@ export async function evaluateDevelopment ({
     componentId: module.id,
     filePath: moduleComponent.path.pathname
   })
+}
+
+/**
+ * Creates the shared context used to evaluate a module on the server.
+ *
+ * @param {Object} options - Evaluation options from evaluateDevelopment/evaluateProduction.
+ * @param {CoraliteModule} options.module - The Coralite module to parse.
+ * @param {CoraliteModuleDefinitions} options.state - Replacement tokens for the component.
+ * @param {CoralitePage} options.page - The global page object.
+ * @param {Object} [options.route] - Route object.
+ * @param {any} options.root - The Coralite module to parse.
+ * @param {string} options.contextId - Context id.
+ * @param {CoraliteSession} options.session - Render context.
+ * @param {boolean} options.noHydration - No hydration flag.
+ * @param {Object} options.app - The Coralite instance.
+ * @param {Object} options.source - Framework source context.
+ * @param {Function} options.bindPlugins - Function to bind plugins.
+ * @param {Function} options.createExecutionError - Function to create execution errors.
+ * @param {Array<Record<string|symbol, any>>} [options.contextFrames] - Threaded context frames.
+ * @returns {Promise<{ context: any, serverUtils: any, virtualWindow: any, createExecutionErrorFn: Function, cachedBoundPlugins: any }>}
+ */
+async function createEvaluationContext ({
+  module,
+  state,
+  page,
+  route,
+  root,
+  contextId,
+  session,
+  noHydration,
+  app,
+  source,
+  bindPlugins,
+  createExecutionError,
+  contextFrames = []
+}) {
+  const serverStore = app?.options?.store ? createServerStore(app.options.store) : undefined
+  const reactiveStore = app?.options?.store ? createStore(app.options.store) : undefined
+
+  const context = {
+    state: state || {},
+    page,
+    route: route || page?.route,
+    root,
+    module,
+    id: contextId,
+    session,
+    app,
+    noHydration,
+    contextFrames,
+    isServer: true,
+    isClient: false,
+    store: serverStore,
+    serverStore,
+    reactiveStore
+  }
+
+  const serverUtils = {
+    ...serverUtilsBase,
+    ...source.utils
+  }
+
+  const virtualWindow = serverUtilsBase.createVirtualWindow(context)
+  context.window = virtualWindow
+  context.document = virtualWindow.document
+
+  const bindPluginsFn = bindPlugins || (async () => ({}))
+  const createExecutionErrorFn = createExecutionError || ((err) => err)
+
+  const cachedBoundPlugins = await bindPluginsFn(source?.plugins || {}, context)
+
+  if (session && session.source) {
+    session.source.currentSourceContextId = contextId
+    session.source.contextInstances[contextId] = context
+  }
+
+  return {
+    context,
+    serverUtils,
+    virtualWindow,
+    createExecutionErrorFn,
+    cachedBoundPlugins
+  }
 }
 
 /**
