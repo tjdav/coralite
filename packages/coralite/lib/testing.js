@@ -8,6 +8,22 @@ import { evaluate } from './server/compiler.js'
 import { CoraliteError } from './shared/errors.js'
 
 /**
+ * Normalizes an evaluation error into a CoraliteError carrying the module path.
+ *
+ * @param {any} err - Thrown error.
+ * @param {string} filePath - Module file path.
+ * @returns {CoraliteError}
+ */
+function toCoraliteEvaluationError (err, filePath) {
+  const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
+    cause: err,
+    filePath
+  })
+  coraliteErr.filePath = coraliteErr.filePath || filePath
+  return coraliteErr
+}
+
+/**
  * Loads a component .html file and returns callable wrappers for server() and client().
  *
  * @param {string} filePath - Path to component .html file (absolute or relative to process.cwd())
@@ -91,12 +107,7 @@ export async function loadComponent (filePath, options = {}) {
       source: { utils: {} }
     })
   } catch (err) {
-    const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-      cause: err,
-      filePath: absolutePath
-    })
-    coraliteErr.filePath = coraliteErr.filePath || absolutePath
-    throw coraliteErr
+    throw toCoraliteEvaluationError(err, absolutePath)
   }
 
   if (!evaluated || typeof evaluated !== 'object') {
@@ -131,12 +142,7 @@ export async function loadComponent (filePath, options = {}) {
       const res = await evaluated.server(mergedCtx)
       return res || {}
     } catch (err) {
-      const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-        cause: err,
-        filePath: absolutePath
-      })
-      coraliteErr.filePath = coraliteErr.filePath || absolutePath
-      throw coraliteErr
+      throw toCoraliteEvaluationError(err, absolutePath)
     }
   }
 
@@ -168,12 +174,7 @@ export async function loadComponent (filePath, options = {}) {
     try {
       await evaluated.client(mergedCtx)
     } catch (err) {
-      const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-        cause: err,
-        filePath: absolutePath
-      })
-      coraliteErr.filePath = coraliteErr.filePath || absolutePath
-      throw coraliteErr
+      throw toCoraliteEvaluationError(err, absolutePath)
     }
   }
 
@@ -257,12 +258,7 @@ export async function loadPage (filePath, options = {}) {
   try {
     parsedScript = extractPageScript(source, { filePath: absolutePath })
   } catch (err) {
-    const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-      cause: err,
-      filePath: absolutePath
-    })
-    coraliteErr.filePath = coraliteErr.filePath || absolutePath
-    throw coraliteErr
+    throw toCoraliteEvaluationError(err, absolutePath)
   }
 
   if (!parsedScript || !parsedScript.script) {
@@ -310,12 +306,7 @@ export async function loadPage (filePath, options = {}) {
       isPage: true
     })
   } catch (err) {
-    const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-      cause: err,
-      filePath: absolutePath
-    })
-    coraliteErr.filePath = coraliteErr.filePath || absolutePath
-    throw coraliteErr
+    throw toCoraliteEvaluationError(err, absolutePath)
   }
 
   const pageMetaDefaults = pageExports?.meta !== undefined
@@ -335,12 +326,7 @@ export async function loadPage (filePath, options = {}) {
       const res = await pageExports.paths(mergedCtx)
       return res || []
     } catch (err) {
-      const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-        cause: err,
-        filePath: absolutePath
-      })
-      coraliteErr.filePath = coraliteErr.filePath || absolutePath
-      throw coraliteErr
+      throw toCoraliteEvaluationError(err, absolutePath)
     }
   }
 
@@ -367,12 +353,7 @@ export async function loadPage (filePath, options = {}) {
       const res = await pageExports.server(mergedCtx)
       return res || {}
     } catch (err) {
-      const coraliteErr = err instanceof CoraliteError ? err : new CoraliteError(err.message, {
-        cause: err,
-        filePath: absolutePath
-      })
-      coraliteErr.filePath = coraliteErr.filePath || absolutePath
-      throw coraliteErr
+      throw toCoraliteEvaluationError(err, absolutePath)
     }
   }
 
