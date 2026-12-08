@@ -7,29 +7,13 @@ import { kebabToCamel, camelToKebab, indexOfCI, extractTemplateBlock } from '../
 import { extractScriptTagsFromHTML } from '../utils/parse.js'
 import { extractInlineExpression } from '../../shared/diagnostics.js'
 import { applySlotsFixes } from '../../slots/fixer.js'
+import { getPropKeyName } from '../validator/helpers.js'
 
 const INTERACTIVE_TAGS = new Set(['button', 'input', 'form', 'a', 'select', 'textarea'])
 
 /**
  * @import { CoraliteDiagnostic } from '../../../types/index.js'
  */
-
-function getPropKeyName (propNode) {
-  if (!propNode || propNode.type !== 'Property') {
-    return null
-  }
-  if (!propNode.computed) {
-    if (propNode.key.type === 'Identifier') {
-      return propNode.key.name
-    }
-    if (propNode.key.type === 'Literal') {
-      return String(propNode.key.value)
-    }
-  } else if (propNode.key.type === 'Literal') {
-    return String(propNode.key.value)
-  }
-  return null
-}
 
 /**
  * Finds the client() function declared by flat named exports.

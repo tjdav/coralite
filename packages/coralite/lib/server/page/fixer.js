@@ -9,27 +9,9 @@ import {
   PAGE_CONFIG_EXPORTS,
   REJECTED_PAGE_EXPORTS
 } from '../../shared/page.js'
+import { getPropKeyName } from '../validator/helpers.js'
 
 const PAGE_EXPORT_KEYS = new Set(PAGE_EXPORTS)
-
-/**
- * Resolves a property key name from an Acorn property node.
- *
- * @param {Object} prop - Acorn property node.
- * @returns {string|null} Property name or null when unsupported.
- */
-function getPropertyName (prop) {
-  if (prop.computed) {
-    return null
-  }
-  if (prop.key.type === 'Identifier') {
-    return prop.key.name
-  }
-  if (prop.key.type === 'Literal' && typeof prop.key.value === 'string') {
-    return prop.key.value
-  }
-  return null
-}
 
 /**
  * Re-indents a multi-line block so its closing brace aligns with the export.
@@ -258,7 +240,7 @@ export function transformScriptToFlat (scriptContent) {
         }
       }
 
-      const keyName = getPropertyName(prop)
+      const keyName = getPropKeyName(prop)
       if (!keyName) {
         return {
           code: scriptContent,
