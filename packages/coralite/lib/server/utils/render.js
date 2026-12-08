@@ -49,13 +49,15 @@ export function findHeadAndBody (root) {
 }
 
 /**
- * Injects external global style link tags into the document head (or root if head is missing).
+ * Injects deduplicated stylesheet link tags into the document head (or root if head is missing).
  *
  * @param {CoraliteComponentRoot} root - The root of the AST.
  * @param {CoraliteElement | null} head - The head element.
- * @param {string[]} styles - Array of style URLs.
+ * @param {string[]} styles - Stylesheet handles or paths.
+ * @param {(style: string) => string} resolveHref - Maps a style entry to its href.
+ * @param {Object} [options] - Optional settings (e.g. nonce).
  */
-export function injectExternalStyles (root, head, styles, options = {}) {
+function injectStylesheetLinks (root, head, styles, resolveHref, options = {}) {
   if (!styles || styles.length === 0) {
     return
   }
@@ -70,15 +72,15 @@ export function injectExternalStyles (root, head, styles, options = {}) {
   }
 
   for (let i = 0; i < styles.length; i++) {
-    const styleUrl = styles[i]
+    const href = resolveHref(styles[i])
 
-    if (existingLinks.has(styleUrl)) {
+    if (existingLinks.has(href)) {
       continue
     }
 
     const attribs = {
       rel: 'stylesheet',
-      href: styleUrl
+      href
     }
     if (options?.nonce) {
       attribs.nonce = options.nonce
@@ -101,6 +103,18 @@ export function injectExternalStyles (root, head, styles, options = {}) {
 }
 
 /**
+ * Injects external global style link tags into the document head (or root if head is missing).
+ *
+ * @param {CoraliteComponentRoot} root - The root of the AST.
+ * @param {CoraliteElement | null} head - The head element.
+ * @param {string[]} styles - Array of style URLs.
+ * @param {Object} [options] - Optional settings (e.g. nonce).
+ */
+export function injectExternalStyles (root, head, styles, options = {}) {
+  injectStylesheetLinks(root, head, styles, style => style, options)
+}
+
+/**
  * Injects external style link tags into the document head (or root if head is missing).
  *
  * @param {CoraliteComponentRoot} root - The root of the AST.
@@ -110,49 +124,7 @@ export function injectExternalStyles (root, head, styles, options = {}) {
  * @param {Object} [options] - Optional settings (e.g. nonce).
  */
 export function injectExternalStyleLinks (root, head, stylePaths, base, options = {}) {
-  if (!stylePaths || stylePaths.length === 0) {
-    return
-  }
-
-  const existingLinks = new Set()
-  if (head) {
-    head.children.forEach(child => {
-      if (child.type === 'tag' && child.name === 'link' && child.attribs?.href) {
-        existingLinks.add(child.attribs.href)
-      }
-    })
-  }
-
-  for (let i = 0; i < stylePaths.length; i++) {
-    const stylePath = stylePaths[i]
-    const fullUrl = `${base}assets/css/${stylePath}`
-
-    if (existingLinks.has(fullUrl)) {
-      continue
-    }
-
-    const attribs = {
-      rel: 'stylesheet',
-      href: fullUrl
-    }
-    if (options?.nonce) {
-      attribs.nonce = options.nonce
-    }
-
-    const linkElement = createCoraliteElement({
-      type: 'tag',
-      name: 'link',
-      parent: head || root,
-      attribs,
-      children: []
-    })
-
-    if (head) {
-      head.children.push(linkElement)
-    } else {
-      root.children.unshift(linkElement)
-    }
-  }
+  injectStylesheetLinks(root, head, stylePaths, stylePath => `${base}assets/css/${stylePath}`, options)
 }
 
 /**
