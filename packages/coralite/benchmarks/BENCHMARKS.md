@@ -1,6 +1,6 @@
 # Coralite Performance Benchmarks
 
-Last updated: 2026-12-08T20:48:12.106Z
+Last updated: 2026-12-08T22:12:03.143Z
 
 **Environment:** Node v24.16.0 (linux x64)
 
@@ -68,6 +68,19 @@ Last updated: 2026-12-08T20:48:12.106Z
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | dynamic | 41.6 | 5.5 | 8.1 | 0.7 | 456.2 | 53.2 | 63 | 131 |
 | static | 23 | 3.5 | 0 | 0 | 455.5 | 53.1 | 0 | 0 |
+
+
+### lists-store
+
+| Framework | Median (ms) | Spread (ms) | Iterations |
+| --- | --- | --- | --- |
+| set1k | 0.25 | 0.731 | 9 |
+| set10k | 3.53 | 2.343 | 9 |
+| update100 | 0.14 | 0.348 | 9 |
+| swap | 0.01 | 0.092 | 9 |
+| remove100 | 0.09 | 0.262 | 9 |
+| append1k | 0.44 | 0.521 | 9 |
+| clear | 0.01 | 0.052 | 9 |
 
 
 ## Reproduction Instructions
