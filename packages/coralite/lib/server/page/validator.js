@@ -37,6 +37,35 @@ const MUTABLE_HTML_PROPERTIES = new Set(['innerHTML', 'outerHTML'])
 const REF_QUERY_METHODS = new Set(['querySelector', 'querySelectorAll', 'getElementById'])
 
 /**
+ * Records a tag defined via customElements.define('tag', ...) in the known component map.
+ *
+ * @param {any} node - Call expression node.
+ * @param {Map<string, any>} knownMap - Known component map.
+ */
+function recordCustomElementDefinition (node, knownMap) {
+  if (
+    node.callee &&
+    node.callee.type === 'MemberExpression' &&
+    node.callee.object &&
+    node.callee.object.type === 'Identifier' &&
+    node.callee.object.name === 'customElements' &&
+    node.callee.property &&
+    node.callee.property.type === 'Identifier' &&
+    node.callee.property.name === 'define' &&
+    node.arguments.length > 0
+  ) {
+    const arg0 = node.arguments[0]
+    if (arg0 && arg0.type === 'Literal' && typeof arg0.value === 'string') {
+      const definedTag = camelToKebab(arg0.value.toLowerCase().trim())
+      knownMap.set(definedTag, {
+        attributes: {},
+        slots: []
+      })
+    }
+  }
+}
+
+/**
  * Calculates Levenshtein distance between two strings.
  *
  * @param {string} a - First string
@@ -330,26 +359,7 @@ export function validatePageSource (sourceCode, options = {}) {
         const ast = getAST(code, true)
         walkAncestorJS(ast, {
           CallExpression (node) {
-            if (
-              node.callee &&
-              node.callee.type === 'MemberExpression' &&
-              node.callee.object &&
-              node.callee.object.type === 'Identifier' &&
-              node.callee.object.name === 'customElements' &&
-              node.callee.property &&
-              node.callee.property.type === 'Identifier' &&
-              node.callee.property.name === 'define' &&
-              node.arguments.length > 0
-            ) {
-              const arg0 = node.arguments[0]
-              if (arg0 && arg0.type === 'Literal' && typeof arg0.value === 'string') {
-                const definedTag = camelToKebab(arg0.value.toLowerCase().trim())
-                knownMap.set(definedTag, {
-                  attributes: {},
-                  slots: []
-                })
-              }
-            }
+            recordCustomElementDefinition(node, knownMap)
           }
         })
       } catch {
@@ -604,26 +614,7 @@ function analyzeInlineScript (scriptContent, fullSourceCode, filePath, diagnosti
 
     CallExpression (node) {
       // Detect inline customElements.define('tag-name', ...)
-      if (
-        node.callee &&
-          node.callee.type === 'MemberExpression' &&
-          node.callee.object &&
-          node.callee.object.type === 'Identifier' &&
-          node.callee.object.name === 'customElements' &&
-          node.callee.property &&
-          node.callee.property.type === 'Identifier' &&
-          node.callee.property.name === 'define' &&
-          node.arguments.length > 0
-      ) {
-        const arg0 = node.arguments[0]
-        if (arg0 && arg0.type === 'Literal' && typeof arg0.value === 'string') {
-          const definedTag = camelToKebab(arg0.value.toLowerCase().trim())
-          knownMap.set(definedTag, {
-            attributes: {},
-            slots: []
-          })
-        }
-      }
+      recordCustomElementDefinition(node, knownMap)
 
       const calleeStr = getCalleeName(node.callee)
 
