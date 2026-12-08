@@ -340,7 +340,7 @@ describe('CSP Renderer Modes & Parity', () => {
         <script type="application/ld+json">{"@context":"https://schema.org"}</script>
         <script type="application/json">{"a":1}</script>
         <script type="text/template"><div>tpl</div></script>
-        </head><body><!-- <script>alert("comment")</script> --><p>ok</p></body></html>`
+        </head><body><!-- <script>alert("comment")</script> --><p>ok</p><div once="noop">x</div></body></html>`
       )
       const app = await createCoralite({
         components: join(tmpDir, 'components'),
@@ -392,6 +392,34 @@ describe('CSP Renderer Modes & Parity', () => {
           assert.match(error.message, /javascript: URL in "formaction"/)
           return true
         }
+      )
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline probe rejects inline event handlers', async () => {
+    await setupTestProject()
+    try {
+      await writeFile(
+        join(tmpDir, 'pages', 'handler.html'),
+        '<!DOCTYPE html><html><head><title>Handler</title></head><body><button onclick="alert(1)">go</button></body></html>'
+      )
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      await assert.rejects(
+        () => app.build(null, { incremental: false }),
+        /inline event handler "onclick"/
       )
     } finally {
       await cleanupTestProject()
