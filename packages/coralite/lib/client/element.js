@@ -1485,6 +1485,86 @@ export class CoraliteElement extends BaseElement {
   }
 
   /**
+   * Creates the computed signal backing a synchronous getter.
+   *
+   * @param {string} key - Getter key.
+   * @param {Function} getter - Getter function.
+   * @param {Object} target - Raw state target.
+   * @param {Object} options - Component options.
+   * @param {Function} getRef - Ref resolver.
+   * @returns {any} Computed signal.
+   */
+  _createComputedGetter (key, getter, target, options, getRef) {
+    return createComputed(() => {
+      if (this._getterAbortControllers[key]) {
+        this._getterAbortControllers[key].abort()
+      }
+      this._getterAbortControllers[key] = new AbortController()
+
+      let directDeps = this._getterDeps?.get(key)
+      if (!directDeps) {
+        directDeps = new Set()
+        if (this._getterDeps) {
+          this._getterDeps.set(key, directDeps)
+        }
+      }
+      const previousDeps = new Set(directDeps)
+      directDeps.clear()
+
+      try {
+        if (!this._getterContexts) {
+          this._getterContexts = new Map()
+        }
+
+        let context = this._getterContexts.get(key)
+        if (!context) {
+          const tracker = {
+            activeCollector: (p) => {
+              if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
+                const deps = this._getterDeps?.get(key) || directDeps
+                deps.add(p)
+                if (this._collectingDependencies) {
+                  this._collectingDependencies.add(p)
+                }
+                const nested = this._getterDeps?.get(p)
+                if (nested) {
+                  for (const subDep of nested) {
+                    deps.add(subDep)
+                    if (this._collectingDependencies) {
+                      this._collectingDependencies.add(subDep)
+                    }
+                  }
+                }
+              }
+            }
+          }
+          const roState = this._getTrackedReadOnlyState(key, tracker)
+          context = this._wrapGetterContext({
+            state: roState,
+            route: _getClientRoute(),
+            root: this,
+            refs: getRef,
+            slots: this._getSlotsHelper(),
+            isServer: false,
+            signal: this._getterAbortControllers[key]?.signal || this._abortController?.signal,
+            store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined
+          })
+          this._getterContexts.set(key, context)
+        }
+
+        context.signal = this._getterAbortControllers[key].signal
+        return getter(context)
+      } catch (err) {
+        const restoreDeps = this._getterDeps?.get(key) || directDeps
+        for (const dep of previousDeps) {
+          restoreDeps.add(dep)
+        }
+        throw err
+      }
+    })
+  }
+
+  /**
    * Constructs the unified state object.
    * Merges `defaultValues`, JSON hydration payloads, and DOM attributes.
    * Defines getters (wrapping state in a Read-Only proxy) and applies the final Read/Write Proxy.
@@ -1739,71 +1819,7 @@ export class CoraliteElement extends BaseElement {
           configurable: true
         })
       } else {
-        const computedSignal = createComputed(() => {
-          if (this._getterAbortControllers[key]) {
-            this._getterAbortControllers[key].abort()
-          }
-          this._getterAbortControllers[key] = new AbortController()
-
-          let directDeps = this._getterDeps.get(key)
-          if (!directDeps) {
-            directDeps = new Set()
-            this._getterDeps.set(key, directDeps)
-          }
-          const previousDeps = new Set(directDeps)
-          directDeps.clear()
-
-          try {
-            if (!this._getterContexts) {
-              this._getterContexts = new Map()
-            }
-
-            let context = this._getterContexts.get(key)
-            if (!context) {
-              const tracker = {
-                activeCollector: (p) => {
-                  if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
-                    const deps = this._getterDeps?.get(key) || directDeps
-                    deps.add(p)
-                    if (this._collectingDependencies) {
-                      this._collectingDependencies.add(p)
-                    }
-                    const nested = this._getterDeps?.get(p)
-                    if (nested) {
-                      for (const subDep of nested) {
-                        deps.add(subDep)
-                        if (this._collectingDependencies) {
-                          this._collectingDependencies.add(subDep)
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-              const roState = this._getTrackedReadOnlyState(key, tracker)
-              context = this._wrapGetterContext({
-                state: roState,
-                route: _getClientRoute(),
-                root: this,
-                refs: getRef,
-                slots: this._getSlotsHelper(),
-                isServer: false,
-                signal: this._getterAbortControllers[key]?.signal || this._abortController?.signal,
-                store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined
-              })
-              this._getterContexts.set(key, context)
-            }
-
-            context.signal = this._getterAbortControllers[key].signal
-            return getter(context)
-          } catch (err) {
-            const restoreDeps = this._getterDeps?.get(key) || directDeps
-            for (const dep of previousDeps) {
-              restoreDeps.add(dep)
-            }
-            throw err
-          }
-        })
+        const computedSignal = this._createComputedGetter(key, getter, target, options, getRef)
 
         if (!this._computedGetters) {
           this._computedGetters = new Map()
@@ -1862,73 +1878,7 @@ export class CoraliteElement extends BaseElement {
         continue
       }
 
-      const computedSignal = createComputed(() => {
-        if (this._getterAbortControllers[key]) {
-          this._getterAbortControllers[key].abort()
-        }
-        this._getterAbortControllers[key] = new AbortController()
-
-        let directDeps = this._getterDeps?.get(key)
-        if (!directDeps) {
-          directDeps = new Set()
-          if (this._getterDeps) {
-            this._getterDeps.set(key, directDeps)
-          }
-        }
-        const previousDeps = new Set(directDeps)
-        directDeps.clear()
-
-        try {
-          if (!this._getterContexts) {
-            this._getterContexts = new Map()
-          }
-
-          let context = this._getterContexts.get(key)
-          if (!context) {
-            const tracker = {
-              activeCollector: (p) => {
-                if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
-                  const deps = this._getterDeps?.get(key) || directDeps
-                  deps.add(p)
-                  if (this._collectingDependencies) {
-                    this._collectingDependencies.add(p)
-                  }
-                  const nested = this._getterDeps?.get(p)
-                  if (nested) {
-                    for (const subDep of nested) {
-                      deps.add(subDep)
-                      if (this._collectingDependencies) {
-                        this._collectingDependencies.add(subDep)
-                      }
-                    }
-                  }
-                }
-              }
-            }
-            const roState = this._getTrackedReadOnlyState(key, tracker)
-            context = this._wrapGetterContext({
-              state: roState,
-              route: _getClientRoute(),
-              root: this,
-              refs: getRef,
-              slots: this._getSlotsHelper(),
-              isServer: false,
-              signal: this._getterAbortControllers[key]?.signal || this._abortController?.signal,
-              store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined
-            })
-            this._getterContexts.set(key, context)
-          }
-
-          context.signal = this._getterAbortControllers[key].signal
-          return getter(context)
-        } catch (err) {
-          const restoreDeps = this._getterDeps?.get(key) || directDeps
-          for (const dep of previousDeps) {
-            restoreDeps.add(dep)
-          }
-          throw err
-        }
-      })
+      const computedSignal = this._createComputedGetter(key, getter, target, options, getRef)
 
       this._computedGetters.set(key, computedSignal)
     }
