@@ -13,7 +13,8 @@ import { CoraliteError } from '../shared/errors.js'
 /**
  * @import {
  *  CoraliteInstance,
- *  CoraliteOnError
+ *  CoraliteOnError,
+ *  CoraliteErrorData
  * } from '../../types/index.js'
  */
 
@@ -37,6 +38,34 @@ export function createPageHandlers ({
   scriptManager,
   createSession
 }) {
+  /**
+   * Reports a collection handler error through the app or the build error handler,
+   * preserving collection loading when the handler throws.
+   *
+   * @param {any} error - Normalized error.
+   * @param {string} message - Contextual message.
+   * @param {string} [filePath] - Related file path.
+   */
+  const reportHandlerError = (error, message, filePath) => {
+    /** @type {CoraliteErrorData} */
+    const payload = {
+      level: 'ERR',
+      code: error.code,
+      message,
+      error,
+      filePath
+    }
+    try {
+      if (typeof app.onError === 'function') {
+        app.onError(payload)
+      } else if (typeof handleError === 'function') {
+        handleError(payload)
+      }
+    } catch {
+      /* ignore throw to preserve collection loading */
+    }
+  }
+
   const onFileSetLocal = async (data) => {
     // @ts-ignore
     const fixturesPages = app.fixtures?.rootDir || app.options.fixtures?.pages
@@ -222,27 +251,7 @@ export function createPageHandlers ({
         page.error = pageErr
         page.enumeratedPaths = []
 
-        try {
-          if (typeof app.onError === 'function') {
-            app.onError({
-              level: 'ERR',
-              code: pageErr.code,
-              message: `Failed to evaluate page configuration for "${data.path.pathname}": ${pageErr.message}`,
-              error: pageErr,
-              filePath: data.path.pathname
-            })
-          } else if (typeof handleError === 'function') {
-            handleError({
-              level: 'ERR',
-              code: pageErr.code,
-              message: `Failed to evaluate page configuration for "${data.path.pathname}": ${pageErr.message}`,
-              error: pageErr,
-              filePath: data.path.pathname
-            })
-          }
-        } catch {
-          /* ignore throw to preserve collection loading */
-        }
+        reportHandlerError(pageErr, `Failed to evaluate page configuration for "${data.path.pathname}": ${pageErr.message}`, data.path.pathname)
       }
     }
 
@@ -329,27 +338,7 @@ export function createPageHandlers ({
         page.error = pageErr
         page.enumeratedPaths = []
 
-        try {
-          if (typeof app.onError === 'function') {
-            app.onError({
-              level: 'ERR',
-              code: pageErr.code,
-              message: `Failed route deduplication for page "${data.path.pathname}": ${pageErr.message}`,
-              error: pageErr,
-              filePath: data.path.pathname
-            })
-          } else if (typeof handleError === 'function') {
-            handleError({
-              level: 'ERR',
-              code: pageErr.code,
-              message: `Failed route deduplication for page "${data.path.pathname}": ${pageErr.message}`,
-              error: pageErr,
-              filePath: data.path.pathname
-            })
-          }
-        } catch {
-          /* ignore throw to preserve collection loading */
-        }
+        reportHandlerError(pageErr, `Failed route deduplication for page "${data.path.pathname}": ${pageErr.message}`, data.path.pathname)
       }
     }
 
@@ -499,27 +488,7 @@ export function createPageHandlers ({
       })
       compErr.filePath = compErr.filePath || v.path?.pathname
 
-      try {
-        if (typeof app.onError === 'function') {
-          app.onError({
-            level: 'ERR',
-            code: compErr.code,
-            message: `Failed to parse component "${v.path?.pathname}": ${compErr.message}`,
-            error: compErr,
-            filePath: v.path?.pathname
-          })
-        } else if (typeof handleError === 'function') {
-          handleError({
-            level: 'ERR',
-            code: compErr.code,
-            message: `Failed to parse component "${v.path?.pathname}": ${compErr.message}`,
-            error: compErr,
-            filePath: v.path?.pathname
-          })
-        }
-      } catch {
-        /* ignore throw to preserve collection loading */
-      }
+      reportHandlerError(compErr, `Failed to parse component "${v.path?.pathname}": ${compErr.message}`, v.path?.pathname)
       return null
     }
 
@@ -561,27 +530,7 @@ export function createPageHandlers ({
       })
       compErr.filePath = compErr.filePath || v.path?.pathname
 
-      try {
-        if (typeof app.onError === 'function') {
-          app.onError({
-            level: 'ERR',
-            code: compErr.code,
-            message: `Failed to parse component "${v.path?.pathname}": ${compErr.message}`,
-            error: compErr,
-            filePath: v.path?.pathname
-          })
-        } else if (typeof handleError === 'function') {
-          handleError({
-            level: 'ERR',
-            code: compErr.code,
-            message: `Failed to parse component "${v.path?.pathname}": ${compErr.message}`,
-            error: compErr,
-            filePath: v.path?.pathname
-          })
-        }
-      } catch {
-        /* ignore throw to preserve collection loading */
-      }
+      reportHandlerError(compErr, `Failed to parse component "${v.path?.pathname}": ${compErr.message}`, v.path?.pathname)
       return null
     }
 
