@@ -32,3 +32,24 @@ test.describe('Lists Plugin', () => {
     expect(newScrollTop).toBeGreaterThan(scrollTop)
   })
 })
+
+test.describe('Lists Plugin - table layout', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/lists-table/')
+  })
+
+  test('mounts the table layout and renders windowed rows with column cells', async ({ page }) => {
+    const rows = page.locator('.table-row')
+    await expect(rows.first()).toBeVisible()
+
+    const count = await rows.count()
+    expect(count).toBeGreaterThan(0)
+    expect(count).toBeLessThan(50)
+
+    const firstRowCells = rows.first().locator('.table-cell')
+    await expect(firstRowCells).toHaveCount(3)
+    await expect(firstRowCells.nth(0)).toHaveText('#0')
+    await expect(firstRowCells.nth(1)).toHaveText('User 0')
+    await expect(firstRowCells.nth(2)).toHaveText('Admin')
+  })
+})

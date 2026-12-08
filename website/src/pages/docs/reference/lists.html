@@ -169,7 +169,7 @@
 
             <ul>
               <li><code>virtual: false</code> (Default) — Renders all store items directly into the DOM container. Best for lists under 100 items.</li>
-              <li><code>virtual: 'auto'</code> — Uses CSS <code>content-visibility: auto</code> to skip rendering off-screen elements. Ideal for lists containing 100 to 50,000 items.
+              <li><code>virtual: 'auto'</code> — Picks windowed virtualization automatically when the list holds 100 or more items, and renders all items directly below that threshold. Ideal for lists whose size is not known up front.
                 <code-block language="javascript">
         lists.bind({
           container: refs.container,
