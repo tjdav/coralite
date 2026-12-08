@@ -38,6 +38,11 @@ export {
 } from './utils/dom.js'
 
 /**
+ * Component state keys owned by the runtime that shared page state must never overwrite.
+ */
+const RESERVED_INTERNAL_STATE_KEYS = new Set(['errors'])
+
+/**
  * @import {
  *  CoraliteClientPluginDisconnectedCallback,
  *  CoraliteClientPluginAfterComponentRenderCallback,
@@ -1584,7 +1589,11 @@ export class CoraliteElement extends BaseElement {
     const page = coraliteConfig ? coraliteConfig.page : null
     const pageState = page ? page.state : null
     if (pageState && typeof pageState === 'object') {
-      Object.assign(target, pageState)
+      for (const [key, value] of Object.entries(pageState)) {
+        if (!RESERVED_INTERNAL_STATE_KEYS.has(key)) {
+          target[key] = value
+        }
+      }
     }
 
     // Process initial attributes mapping
