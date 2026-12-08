@@ -425,5 +425,3 @@ export async function buildDependencyStylesheets (declarations, options = {}) {
     manifest
   }
 }
-
-export default buildDependencyStylesheets
