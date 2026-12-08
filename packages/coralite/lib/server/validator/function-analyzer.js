@@ -40,6 +40,26 @@ export function analyzeFunctionBlock (
 
   const { diagnostics, filePath, scriptStartLine, sourceCode, templateRefs } = context
 
+  /**
+   * Reports invalid access to context.attributes in a component function.
+   * @param {any} node - AST node carrying the source location.
+   * @returns {any} Diagnostic.
+   */
+  const reportContextAttributesMisuse = (node) => createDiagnostic({
+    code: 'CORALITE-E105',
+    severity: 'error',
+    message: "Invalid access to 'context.attributes'. Component attributes are exposed directly on 'context.state'.",
+    filePath,
+    line: node.loc.start.line + scriptStartLine,
+    column: node.loc.start.column + 1,
+    sourceCode,
+    cause: 'Attributes are parsed and applied directly to context.state (or destructured { state }) in Coralite.',
+    fix: {
+      action: 'rewrite_context_attributes',
+      description: "Replace 'context.attributes' with 'context.state'"
+    }
+  })
+
   const stateVars = new Set(['state'])
   const refsVars = new Set(['refs'])
   const contextVars = new Set(['context'])
@@ -170,20 +190,7 @@ export function analyzeFunctionBlock (
           if (p.type === 'Property') {
             const keyName = getPropKeyName(p)
             if ((isServerFn || isClientFn) && keyName === 'attributes') {
-              diagnostics.push(createDiagnostic({
-                code: 'CORALITE-E105',
-                severity: 'error',
-                message: "Invalid access to 'context.attributes'. Component attributes are exposed directly on 'context.state'.",
-                filePath,
-                line: p.loc.start.line + scriptStartLine,
-                column: p.loc.start.column + 1,
-                sourceCode,
-                cause: 'Attributes are parsed and applied directly to context.state (or destructured { state }) in Coralite.',
-                fix: {
-                  action: 'rewrite_context_attributes',
-                  description: "Replace 'context.attributes' with 'context.state'"
-                }
-              }))
+              diagnostics.push(reportContextAttributesMisuse(p))
             }
             if (keyName === 'state') {
               processStateProperty(p)
@@ -300,20 +307,7 @@ export function analyzeFunctionBlock (
             if (p.type === 'Property') {
               const keyName = getPropKeyName(p)
               if ((isServerFn || isClientFn) && keyName === 'attributes') {
-                diagnostics.push(createDiagnostic({
-                  code: 'CORALITE-E105',
-                  severity: 'error',
-                  message: "Invalid access to 'context.attributes'. Component attributes are exposed directly on 'context.state'.",
-                  filePath,
-                  line: p.loc.start.line + scriptStartLine,
-                  column: p.loc.start.column + 1,
-                  sourceCode,
-                  cause: 'Attributes are parsed and applied directly to context.state (or destructured { state }) in Coralite.',
-                  fix: {
-                    action: 'rewrite_context_attributes',
-                    description: "Replace 'context.attributes' with 'context.state'"
-                  }
-                }))
+                diagnostics.push(reportContextAttributesMisuse(p))
               }
               if (keyName === 'state') {
                 processStateProperty(p)
@@ -360,20 +354,7 @@ export function analyzeFunctionBlock (
         } else if (contextVars.has(memNode.object.name)) {
           const ctxPropName = getNodePropName(propNode, memNode.computed)
           if ((isServerFn || isClientFn) && ctxPropName === 'attributes') {
-            diagnostics.push(createDiagnostic({
-              code: 'CORALITE-E105',
-              severity: 'error',
-              message: "Invalid access to 'context.attributes'. Component attributes are exposed directly on 'context.state'.",
-              filePath,
-              line: memNode.loc.start.line + scriptStartLine,
-              column: memNode.loc.start.column + 1,
-              sourceCode,
-              cause: 'Attributes are parsed and applied directly to context.state (or destructured { state }) in Coralite.',
-              fix: {
-                action: 'rewrite_context_attributes',
-                description: "Replace 'context.attributes' with 'context.state'"
-              }
-            }))
+            diagnostics.push(reportContextAttributesMisuse(memNode))
           }
         }
       } else if (memNode.object.type === 'MemberExpression') {

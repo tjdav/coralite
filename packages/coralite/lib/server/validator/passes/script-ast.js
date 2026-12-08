@@ -192,6 +192,57 @@ export function parseScriptAST (context) {
       }
     }
 
+    /**
+     * Collects the properties returned by a server() block.
+     *
+     * @param {any} prop - Server property node.
+     */
+    const processServerBlock = (prop) => {
+      context.hasServerBlock = true
+      if (
+        prop.value &&
+        (prop.value.type === 'FunctionExpression' || prop.value.type === 'ArrowFunctionExpression' || prop.value.type === 'FunctionDeclaration')
+      ) {
+        let hasReturn = false
+        walkJS(prop.value.body, {
+          ReturnStatement (retNode) {
+            hasReturn = true
+            if (retNode.argument && retNode.argument.type === 'ObjectExpression') {
+              for (const retProp of retNode.argument.properties) {
+                if (retProp.type === 'Property') {
+                  if (retProp.computed) {
+                    context.hasUnresolvableServer = true
+                  } else {
+                    const propName = getPropKeyName(retProp)
+                    if (propName) {
+                      definedServerProps.add(propName)
+                      definedServerProps.add(kebabToCamel(propName))
+                      const targetNode = retProp.key || retProp
+                      serverPropLocations.set(propName, {
+                        line: targetNode.loc ? targetNode.loc.start.line + scriptStartLine : 1,
+                        column: targetNode.loc ? targetNode.loc.start.column + 1 : 1
+                      })
+                    } else {
+                      context.hasUnresolvableServer = true
+                    }
+                  }
+                } else {
+                  context.hasUnresolvableServer = true
+                }
+              }
+            } else {
+              context.hasUnresolvableServer = true
+            }
+          }
+        })
+        if (!hasReturn) {
+          context.hasUnresolvableServer = true
+        }
+      } else {
+        context.hasUnresolvableServer = true
+      }
+    }
+
     const processComponentProperty = (keyName, prop) => {
       if (keyName === 'formAssociated' || keyName === 'formControl') {
         if (!prop.value || prop.value.type !== 'Literal' || typeof prop.value.value !== 'boolean') {
@@ -321,49 +372,7 @@ export function parseScriptAST (context) {
       }
 
       if (keyName === 'server') {
-        context.hasServerBlock = true
-        if (
-          prop.value &&
-          (prop.value.type === 'FunctionExpression' || prop.value.type === 'ArrowFunctionExpression' || prop.value.type === 'FunctionDeclaration')
-        ) {
-          let hasReturn = false
-          walkJS(prop.value.body, {
-            ReturnStatement (retNode) {
-              hasReturn = true
-              if (retNode.argument && retNode.argument.type === 'ObjectExpression') {
-                for (const retProp of retNode.argument.properties) {
-                  if (retProp.type === 'Property') {
-                    if (retProp.computed) {
-                      context.hasUnresolvableServer = true
-                    } else {
-                      const propName = getPropKeyName(retProp)
-                      if (propName) {
-                        definedServerProps.add(propName)
-                        definedServerProps.add(kebabToCamel(propName))
-                        const targetNode = retProp.key || retProp
-                        serverPropLocations.set(propName, {
-                          line: targetNode.loc ? targetNode.loc.start.line + scriptStartLine : 1,
-                          column: targetNode.loc ? targetNode.loc.start.column + 1 : 1
-                        })
-                      } else {
-                        context.hasUnresolvableServer = true
-                      }
-                    }
-                  } else {
-                    context.hasUnresolvableServer = true
-                  }
-                }
-              } else {
-                context.hasUnresolvableServer = true
-              }
-            }
-          })
-          if (!hasReturn) {
-            context.hasUnresolvableServer = true
-          }
-        } else {
-          context.hasUnresolvableServer = true
-        }
+        processServerBlock(prop)
       }
 
       if (keyName === 'getters' && prop.value && prop.value.type === 'ObjectExpression') {
@@ -396,49 +405,7 @@ export function parseScriptAST (context) {
 
     const processPageProperty = (keyName, prop) => {
       if (keyName === 'server') {
-        context.hasServerBlock = true
-        if (
-          prop.value &&
-          (prop.value.type === 'FunctionExpression' || prop.value.type === 'ArrowFunctionExpression' || prop.value.type === 'FunctionDeclaration')
-        ) {
-          let hasReturn = false
-          walkJS(prop.value.body, {
-            ReturnStatement (retNode) {
-              hasReturn = true
-              if (retNode.argument && retNode.argument.type === 'ObjectExpression') {
-                for (const retProp of retNode.argument.properties) {
-                  if (retProp.type === 'Property') {
-                    if (retProp.computed) {
-                      context.hasUnresolvableServer = true
-                    } else {
-                      const propName = getPropKeyName(retProp)
-                      if (propName) {
-                        definedServerProps.add(propName)
-                        definedServerProps.add(kebabToCamel(propName))
-                        const targetNode = retProp.key || retProp
-                        serverPropLocations.set(propName, {
-                          line: targetNode.loc ? targetNode.loc.start.line + scriptStartLine : 1,
-                          column: targetNode.loc ? targetNode.loc.start.column + 1 : 1
-                        })
-                      } else {
-                        context.hasUnresolvableServer = true
-                      }
-                    }
-                  } else {
-                    context.hasUnresolvableServer = true
-                  }
-                }
-              } else {
-                context.hasUnresolvableServer = true
-              }
-            }
-          })
-          if (!hasReturn) {
-            context.hasUnresolvableServer = true
-          }
-        } else {
-          context.hasUnresolvableServer = true
-        }
+        processServerBlock(prop)
       }
     }
 
