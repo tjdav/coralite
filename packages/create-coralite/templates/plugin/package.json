@@ -18,6 +18,6 @@
     "node": ">=22.22.2"
   },
   "devDependencies": {
-    "coralite": "^1.7.0"
+    "coralite": "^1.6.1"
   }
 }
