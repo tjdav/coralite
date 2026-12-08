@@ -45,7 +45,7 @@
       const store = createStore({ initial: items })
 
       const handle = bind({
-        container: refs.container,
+        container: refs('container'),
         store,
         key: (item) => item.id,
         columns,
