@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   stripAnsi,
   isSemanticMatch,
+  matchesErrorCode,
   buildCodeframe,
   formatDiagnosticTerminal,
   formatValidationReport,
@@ -222,6 +223,25 @@ describe('diagnostics utilities', () => {
       const clean = stripAnsi(formatted)
 
       assert.ok(clean.includes('Summary: 1 component(s) validated | 0 valid | 2 error(s) | 2 warning(s) | 3 fixable with --fix'))
+    })
+  })
+
+  describe('matchesErrorCode', () => {
+    it('matches exact codes with or without the CORALITE- prefix', () => {
+      const targets = new Set(['E107'])
+      assert.equal(matchesErrorCode('CORALITE-E107', targets), true)
+      assert.equal(matchesErrorCode('E107', targets), true)
+      assert.equal(matchesErrorCode('CORALITE-E108', targets), false)
+    })
+
+    it('does not prefix-match unrelated codes', () => {
+      const targets = new Set(['E1'])
+      assert.equal(matchesErrorCode('CORALITE-E107', targets), false)
+    })
+
+    it('matches everything when no target filter is set', () => {
+      assert.equal(matchesErrorCode('CORALITE-E107', null), true)
+      assert.equal(matchesErrorCode('CORALITE-E107', new Set()), true)
     })
   })
 })

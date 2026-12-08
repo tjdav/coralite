@@ -3,6 +3,7 @@ import { simple as walkJS, ancestor as walkAncestorJS } from 'acorn-walk'
 import render from 'dom-serializer'
 import { parseHTML } from './parse.js'
 import { isCoraliteNode } from '../../shared/types.js'
+import { CoraliteError } from '../../shared/errors.js'
 import { createCoraliteTextNode, relinkChildren } from './dom.js'
 import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState } from '../../shared/tags.js'
 
@@ -1228,11 +1229,17 @@ export function transformImperativeComponents (code, options = {}) {
       code: output,
       components: Array.from(components)
     }
-  } catch {
-    return {
-      code,
-      components: []
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      // The input may be a snippet that is not a standalone module or expression;
+      // preserving it is the documented contract for unparseable code.
+      return {
+        code,
+        components: []
+      }
     }
+    const message = error && typeof error === 'object' && 'message' in error ? error.message : String(error)
+    throw new CoraliteError(`Failed to transform imperative components: ${message}`, { cause: error })
   }
 }
 

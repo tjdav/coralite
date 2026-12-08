@@ -107,5 +107,3 @@ export function resolveFileSpecifier (specifier, fromFile) {
     throw error
   }
 }
-
-export default {}

@@ -7,7 +7,8 @@ import { transform } from 'esbuild'
 /**
  * @typedef {Object} BuildStylesResult
  * @property {string} input - The input file path
- * @property {string} output - The output file name
+ * @property {string} outputDir - The output directory
+ * @property {string[]} files - The written CSS and source-map file paths
  * @property {[number, number]} duration - The build duration as high-resolution time array
  */
 
@@ -102,7 +103,8 @@ async function buildStyles ({
 
     return {
       input: filePath,
-      output,
+      outputDir: output,
+      files: outputs,
       duration
     }
   }))

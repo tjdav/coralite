@@ -1633,19 +1633,6 @@ export function validatePluginObject (plugin, filePath = '') {
         }
       }
 
-      if (typeof plugin.client.context === 'function') {
-        const outerRefs = findOuterScopeReferences(plugin.client.context, { pluginName })
-        for (const ref of outerRefs) {
-          addIssueAndDiagnostic({
-            code: 'CORALITE-P301',
-            legacyCode: 'SERIALIZATION_BOUNDARY_LEAK',
-            severity: 'error',
-            message: `[Coralite Serialization Error] Plugin "${pluginName}": client.context references outer-scope symbol "${ref.name}" which will not be available after serialization. Move this function inside client.context or pass it via client.config.`,
-            cause: `outer-scope symbol "${ref.name}" referenced inside client.context.`
-          })
-        }
-      }
-
       for (const hookName of CLIENT_HOOK_NAMES) {
         if (plugin.client[hookName] !== undefined) {
           if (typeof plugin.client[hookName] !== 'function') {
@@ -1656,17 +1643,6 @@ export function validatePluginObject (plugin, filePath = '') {
               message: `Client hook "client.${hookName}" must be a function`,
               cause: `Client hook "client.${hookName}" must be a function.`
             })
-          } else {
-            const outerRefs = findOuterScopeReferences(plugin.client[hookName], { pluginName })
-            for (const ref of outerRefs) {
-              addIssueAndDiagnostic({
-                code: 'CORALITE-P301',
-                legacyCode: 'SERIALIZATION_BOUNDARY_LEAK',
-                severity: 'error',
-                message: `[Coralite Serialization Error] Plugin "${pluginName}": client.${hookName} references outer-scope symbol "${ref.name}" which will not be available after serialization. Move this function inside client.${hookName} or pass it via client.config.`,
-                cause: `outer-scope symbol "${ref.name}" referenced inside client.${hookName}.`
-              })
-            }
           }
         }
       }

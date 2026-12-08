@@ -608,8 +608,6 @@ export function parseModule (string, options = {}) {
       // remove current element from stack as we're done with its children
       stack.pop()
     },
-    oncdatastart () {
-    },
 
     oncomment (data) {
       const parent = stack[stack.length - 1]

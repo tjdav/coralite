@@ -285,17 +285,12 @@ export async function buildCommand (config, options, logger = null) {
       for (let i = 0; i < results.length; i++) {
         const result = results[i]
 
-        if (Array.isArray(result.output)) {
-          for (const output of result.output) {
-            validFiles.add(output)
-          }
-        } else {
-          validFiles.add(result.output)
+        for (const output of result.files) {
+          validFiles.add(output)
         }
 
         if (options.verbose) {
-          const displayPath = Array.isArray(result.output) ? result.output[0] : result.output
-          log(toTime() + toMS(result.duration) + dash + displayPath + '\n')
+          log(toTime() + toMS(result.duration) + dash + result.files[0] + '\n')
         }
       }
 
