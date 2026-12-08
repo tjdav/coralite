@@ -1,6 +1,7 @@
 import colours from 'kleur'
 import { join } from 'node:path'
-import { existsSync, statSync, readdirSync } from 'node:fs'
+import { statSync, readdirSync } from 'node:fs'
+import { resolvePath, resolveTargetDir } from '../target-path.js'
 import { readFile, writeFile } from 'node:fs/promises'
 import {
   validateComponentsDir,
@@ -15,58 +16,6 @@ import {
 } from 'coralite'
 import { checkCommand } from './check.js'
 
-/**
- * Resolves directory or file path from CLI options, config, or default candidates.
- *
- * @param {string|undefined} explicitPath - Explicit path passed via CLI option.
- * @param {string} configProp - Config property name in configuration object.
- * @param {string[]} defaultCandidates - Array of candidate paths to check in cwd.
- * @param {import('../../../types/index.js').CoraliteConfig|null} [config=null] - Configuration object.
- * @param {string} [cwd=process.cwd()] - Current working directory.
- * @returns {string|null} Resolved path or null.
- */
-function resolvePath (explicitPath, configProp, defaultCandidates, config = null, cwd = process.cwd()) {
-  if (typeof explicitPath === 'boolean' && !explicitPath) {
-    return null
-  }
-
-  if (typeof explicitPath === 'string') {
-    return explicitPath
-  }
-
-  if (config && typeof config[configProp] === 'string') {
-    return config[configProp]
-  }
-
-  for (const cand of defaultCandidates) {
-    if (existsSync(join(cwd, cand))) {
-      return cand
-    }
-  }
-
-  return null
-}
-
-/**
- * Resolves target directory or file relative to cwd.
- *
- * @param {string|null} targetPath - Relative or absolute target path.
- * @param {string} cwd - Current working directory.
- * @returns {string|null} Existing target path or null.
- */
-function resolveTargetDir (targetPath, cwd) {
-  if (!targetPath || typeof targetPath !== 'string') {
-    return null
-  }
-  const relativePath = join(cwd, targetPath)
-  if (existsSync(relativePath)) {
-    return relativePath
-  }
-  if (existsSync(targetPath)) {
-    return targetPath
-  }
-  return null
-}
 
 /**
  * Executes AST auto-fixers across components and plugins.
