@@ -3039,7 +3039,8 @@ export function createRenderer ({
         nonce,
         external: isExternalScripts
       })
-      if (isExternalScripts && cspConfig.noInline === true && readyElement && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing') && readyContent) {
+      const externalizeReadiness = isExternalScripts && cspConfig.noInline === true && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
+      if (externalizeReadiness && readyElement && readyContent) {
         // Externalize the dev/testing readiness + lifecycle script so no inline <script> remains.
         if (readyElement.parent && readyElement.parent.children) {
           readyElement.parent.children = readyElement.parent.children.filter(c => c !== readyElement)
@@ -3075,19 +3076,19 @@ export function createRenderer ({
           mappedComponent.root.children.unshift(readyScriptEl)
         }
       }
-      if (isCspActive && !nonce && readyContent && !isExternalScripts) {
+      if (isCspActive && !nonce && readyContent && !externalizeReadiness) {
         scriptHashes.push(calculateHash(readyContent, hashAlgo))
       }
 
       const { content: mapContent } = injectImportMap(mappedComponent.root, headElement, scriptResult.importMap, base, {
         nonce,
-        external: isExternalScripts
+        noInline: cspConfig.noInline === true
       })
-      if (isCspActive && !nonce && mapContent && !isExternalScripts) {
+      if (isCspActive && !nonce && mapContent) {
         scriptHashes.push(calculateHash(mapContent, hashAlgo))
       }
 
-      if (isExternalScripts && scriptResult.importMap && Object.keys(scriptResult.importMap).length > 0) {
+      if (cspConfig.noInline === true && scriptResult.importMap && Object.keys(scriptResult.importMap).length > 0) {
         handleError({
           level: 'WARN',
           message: 'csp.noInline/externalScripts mode ignores "importMap" overrides; inline import maps cannot be loaded when inline scripts are forbidden. Bundle the dependency instead.',
@@ -3239,7 +3240,8 @@ export function createRenderer ({
         nonce,
         external: isExternalScripts
       })
-      if (isExternalScripts && cspConfig.noInline === true && readyElement2 && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing') && readyContent2) {
+      const externalizeReadiness2 = isExternalScripts && cspConfig.noInline === true && (normalizedOptions.mode === 'development' || normalizedOptions.mode === 'testing')
+      if (externalizeReadiness2 && readyElement2 && readyContent2) {
         if (readyElement2.parent && readyElement2.parent.children) {
           readyElement2.parent.children = readyElement2.parent.children.filter(c => c !== readyElement2)
         }
@@ -3274,7 +3276,7 @@ export function createRenderer ({
           mappedComponent.root.children.unshift(readyScriptEl2)
         }
       }
-      if (isCspActive && !nonce && readyContent2 && !isExternalScripts) {
+      if (isCspActive && !nonce && readyContent2 && !externalizeReadiness2) {
         scriptHashes.push(calculateHash(readyContent2, hashAlgo))
       }
     }

@@ -53,6 +53,15 @@ async function cleanupTestProject () {
   })
 }
 
+function assertInlineScriptHashes (result) {
+  const inlineScripts = [...result.content.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map(match => match[1])
+    .filter(content => content.length > 0)
+  for (const content of inlineScripts) {
+    assert.ok(result.csp.scriptHashes.includes(calculateHash(content, 'sha256')), 'every inline script must be hashed')
+  }
+}
+
 describe('CSP Renderer Modes & Parity', () => {
   it('SSG Hash Mode computes exact post-serialization script and style hashes', async () => {
     await setupTestProject()
@@ -156,11 +165,62 @@ describe('CSP Renderer Modes & Parity', () => {
       const html = result.content
 
       assert.strictEqual(result.csp.mode, 'external')
-      // Import map is dropped in external mode (Manifest V3); page bootstrap is external.
-      assert.strictEqual(result.csp.scriptHashes.length, 1)
-
-      assert.ok(!html.includes('<script type="importmap"'))
+      // Import maps stay inline (and hashed) unless noInline forbids inline scripts.
+      assert.ok(html.includes('<script type="importmap"'))
       assert.ok(html.includes('<script type="module" src="/assets/js/pages/index-'))
+      assertInlineScriptHashes(result)
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('External Scripts Mode keeps the testing readiness script hashed', async () => {
+    await setupTestProject()
+    try {
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          externalScripts: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      const results = await app.build(null, { incremental: false })
+      const result = results[0]
+
+      assert.ok(result.content.includes('CoraliteLifecycleManager'))
+      assertInlineScriptHashes(result)
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline externalizes the testing readiness script and drops the import map', async () => {
+    await setupTestProject()
+    try {
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      const results = await app.build(null, { incremental: false })
+      const result = results[0]
+
+      assert.ok(!result.content.includes('CoraliteLifecycleManager'))
+      assert.ok(result.content.includes('src="/assets/js/coralite-readiness-'))
+      assert.ok(!result.content.includes('<script type="importmap"'))
+      assertInlineScriptHashes(result)
     } finally {
       await cleanupTestProject()
     }
