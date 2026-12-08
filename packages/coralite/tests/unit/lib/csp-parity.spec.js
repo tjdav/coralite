@@ -330,6 +330,74 @@ describe('CSP Renderer Modes & Parity', () => {
     }
   })
 
+  it('noInline probe ignores comments and non-executable script blocks', async () => {
+    await setupTestProject()
+    try {
+      await writeFile(
+        join(tmpDir, 'pages', 'data-blocks.html'),
+        `<!DOCTYPE html><html><head><title>Data</title>
+        <script src="/assets/js/external.js"></script>
+        <script type="application/ld+json">{"@context":"https://schema.org"}</script>
+        <script type="application/json">{"a":1}</script>
+        <script type="text/template"><div>tpl</div></script>
+        </head><body><!-- <script>alert("comment")</script> --><p>ok</p></body></html>`
+      )
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      const results = await app.build(null, { incremental: false })
+      assert.ok(results.some(result => result.path.pathname.includes('data-blocks')))
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
+  it('noInline probe catches data-src inline scripts and javascript: URLs in any URL attribute', async () => {
+    await setupTestProject()
+    try {
+      await writeFile(
+        join(tmpDir, 'pages', 'bad.html'),
+        '<!DOCTYPE html><html><head><title>Bad</title></head><body>' +
+        '<script data-src="x.js">alert(1)</script>' +
+        '<a href=javascript:alert(1)>link</a>' +
+        '<button formaction="javascript:alert(2)">go</button>' +
+        '</body></html>'
+      )
+      const app = await createCoralite({
+        components: join(tmpDir, 'components'),
+        pages: join(tmpDir, 'pages'),
+        csp: {
+          enabled: true,
+          noInline: true,
+          injectMeta: true
+        },
+        mode: 'testing',
+        incremental: false
+      })
+
+      await assert.rejects(
+        () => app.build(null, { incremental: false }),
+        (error) => {
+          assert.match(error.message, /inline <script> without src/)
+          assert.match(error.message, /javascript: URL in "href"/)
+          assert.match(error.message, /javascript: URL in "formaction"/)
+          return true
+        }
+      )
+    } finally {
+      await cleanupTestProject()
+    }
+  })
+
   it('External Styles Mode bundles inline component styles into external CSS', async () => {
     await setupTestProject()
     try {

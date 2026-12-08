@@ -3345,17 +3345,9 @@ export function createRenderer ({
     const rawHTML = transformNode(mappedComponent.root)
 
     // Strict inline-code probe (no-inline mode safety).
-    // Collects any inline <script>, import map, or javascript: URL that slipped through.
-    const inlineFindings = []
-    if (/<script\b(?![^>]*\bsrc\s*=)[^>]*>/i.test(rawHTML)) {
-      inlineFindings.push('inline <script> without src')
-    }
-    if (/<script\b[^>]*type\s*=\s*["']importmap["'][^>]*>/i.test(rawHTML)) {
-      inlineFindings.push('inline <script type="importmap">')
-    }
-    if (/\b(?:href|src)\s*=\s*["']\s*javascript:/i.test(rawHTML)) {
-      inlineFindings.push('javascript: URL')
-    }
+    // Walks the AST so comments and non-executable script blocks are not flagged,
+    // and every URL-bearing attribute is inspected.
+    const inlineFindings = collectInlineFindings(mappedComponent.root)
 
     if (inlineFindings.length > 0 && cspConfig.noInline === true) {
       handleError({
@@ -4655,6 +4647,64 @@ function createHydrationPageDescriptor (page) {
     }
   }
   return descriptor
+}
+
+const JAVASCRIPT_URL_ATTRIBUTES = new Set([
+  'action',
+  'background',
+  'cite',
+  'data',
+  'formaction',
+  'href',
+  'lowsrc',
+  'poster',
+  'src',
+  'xlink:href'
+])
+
+const NON_EXECUTABLE_SCRIPT_TYPES = new Set([
+  'application/json',
+  'application/ld+json',
+  'text/template'
+])
+
+/**
+ * Collects inline-code findings from a rendered AST for the noInline safety probe.
+ *
+ * @param {any} node - AST node to inspect.
+ * @param {string[]} [findings=[]] - Accumulated findings.
+ * @returns {string[]} Findings describing inline scripts, import maps, and javascript: URLs.
+ */
+function collectInlineFindings (node, findings = []) {
+  if (!node || node.type === 'comment') {
+    return findings
+  }
+  if (node.type === 'tag') {
+    const name = String(node.name || '').toLowerCase()
+    const attribs = node.attribs || {}
+    if (name === 'script') {
+      const type = String(attribs.type || '').trim().toLowerCase()
+      if (type === 'importmap') {
+        findings.push('inline <script type="importmap">')
+      } else if (!('src' in attribs) && !NON_EXECUTABLE_SCRIPT_TYPES.has(type)) {
+        findings.push('inline <script> without src')
+      }
+    }
+    for (const [attribute, value] of Object.entries(attribs)) {
+      const attributeName = attribute.toLowerCase()
+      if (!JAVASCRIPT_URL_ATTRIBUTES.has(attributeName)) {
+        continue
+      }
+      const values = Array.isArray(value) ? value : [value]
+      if (values.some(item => /^\s*javascript:/i.test(String(item)))) {
+        findings.push(`javascript: URL in "${attributeName}"`)
+      }
+    }
+  }
+  for (const child of node.children || []) {
+    collectInlineFindings(child, findings)
+  }
+  return findings
 }
 
 /**
