@@ -1,5 +1,52 @@
 # Changelog
 
+## v1.7.0
+
+> Comparing `coralite-v1.6.1` to `HEAD`
+
+**Summary:** 19 commits, 6 pull requests
+
+### ✨ Features
+
+- add noInline mode for Manifest V3 extension pages (csp) ([6394ee4](https://github.com/tjdav/coralite/commit/6394ee4cabd737312ea357f94136fa1f4c716dff))
+
+### 🐛 Bug Fixes
+
+- adopt incoming outlet slots and invalidate empty slot caches (router) ([5e839d5](https://github.com/tjdav/coralite/commit/5e839d57a957c65812dc3c9b261011e14c7c29ac))
+- refresh page config on navigation (router) ([9f73b21](https://github.com/tjdav/coralite/commit/9f73b21568f523abc73f8ee25456dde52ad9924a))
+- cover ENOSPC handling and complete watcher ignores (cli) ([750965e](https://github.com/tjdav/coralite/commit/750965e9f96df22cb364ddaf54e6778fc39bb71c))
+- initialize form internals from the effective state (component) ([350c0df](https://github.com/tjdav/coralite/commit/350c0df93c3c609b9bc13b8f81b52653f978e4de))
+- keep internal state keys when merging page state (component) ([b7b24c6](https://github.com/tjdav/coralite/commit/b7b24c6ad5dfe3fc5af13caf80d34fc150c788e9))
+- restore inline script hashes and import maps for externalScripts (renderer) ([51e05ee](https://github.com/tjdav/coralite/commit/51e05eef66d34ee5d6935c9d389a04f303564641))
+- let explicit attributes override shared page state (component) ([7d9eb46](https://github.com/tjdav/coralite/commit/7d9eb46d8371051be489e87f32a1423384570964))
+- handle ENOSPC watcher limit in dev server (cli) ([ac18d7d](https://github.com/tjdav/coralite/commit/ac18d7d493439ad258fc2de5f4fe4ef098176ab6))
+- preserve live outlet slot and harden slot reconciliation (router) ([766ef30](https://github.com/tjdav/coralite/commit/766ef307481ec4e3dd89c67692dd044ee2ce9b04))
+
+### 📚 Documentation
+
+- add coralite 1.7.0 release notes (release) ([488df21](https://github.com/tjdav/coralite/commit/488df21feaa7744cb596b0b1e59ce6ac35c2a4da))
+- generalize noInline messaging beyond Manifest V3 (csp) ([292d200](https://github.com/tjdav/coralite/commit/292d20057f2e1dc1ebf55f584704322e89950844))
+- update release changelog timeline [skip ci] (website) ([ac837b9](https://github.com/tjdav/coralite/commit/ac837b9508c8d2c72bdaea8adba3e5565d566ea7))
+
+### 🔨 Other Changes
+
+- Merge pull request #318 from tjdav/docs/release-coralite-1-7-0 ([#318](https://github.com/tjdav/coralite/pull/318)) ([0071c0c](https://github.com/tjdav/coralite/commit/0071c0cdebac874dc8e80afe94c944e34d555038))
+- Merge pull request #317 from tjdav/fix/cli-watch-hardening ([#317](https://github.com/tjdav/coralite/pull/317)) ([53a8535](https://github.com/tjdav/coralite/commit/53a85350b792440419417d8c006fa6ca092453e8))
+- Merge pull request #316 from tjdav/fix/router-slot-hardening ([#316](https://github.com/tjdav/coralite/pull/316)) ([648b404](https://github.com/tjdav/coralite/commit/648b40401ed01aa6d68f4b7bb21d50e544adfb60))
+- Merge pull request #315 from tjdav/fix/router-page-state-refresh ([#315](https://github.com/tjdav/coralite/pull/315)) ([ffa55bc](https://github.com/tjdav/coralite/commit/ffa55bc3653e19c050ba895ffa10d0a590a2b625))
+- Merge pull request #314 from tjdav/fix/component-form-state-init ([#314](https://github.com/tjdav/coralite/pull/314)) ([ad2602b](https://github.com/tjdav/coralite/commit/ad2602b6b8b9664f8d41dcd5662197b238fdee8b))
+- Merge pull request #313 from tjdav/fix/component-page-state-keys ([#313](https://github.com/tjdav/coralite/pull/313)) ([48c25de](https://github.com/tjdav/coralite/commit/48c25de9be0f05b76bea4044627ed87d0ad1b8f0))
+
+### 🔗 Pull Requests
+
+- [#313](https://github.com/tjdav/coralite/pull/313)
+- [#314](https://github.com/tjdav/coralite/pull/314)
+- [#315](https://github.com/tjdav/coralite/pull/315)
+- [#316](https://github.com/tjdav/coralite/pull/316)
+- [#317](https://github.com/tjdav/coralite/pull/317)
+- [#318](https://github.com/tjdav/coralite/pull/318)
+
+
 ## v1.6.1
 
 > Comparing `coralite-v1.6.0` to `HEAD`
