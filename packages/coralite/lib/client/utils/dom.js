@@ -16,8 +16,7 @@ export function getEnclosingComponent (element) {
       return parent
     }
 
-    if (parent.hasAttribute && parent.hasAttribute('data-cid') &&
-        (parent.componentOptions || parent._instanceId !== undefined)) {
+    if (parent.hasAttribute && parent.hasAttribute('data-cid') && parent.componentOptions) {
       return parent
     }
 

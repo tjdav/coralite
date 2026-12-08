@@ -3,7 +3,7 @@ import { createCoraliteTextNode } from './dom.js'
 import { cleanKeys, createReadOnlyProxy, normalizeStyleKey, parseInlineStyle, formatInlineStyle, hasContextEntries, resolveComponentSlots, NOOP_SIGNAL } from '../../shared/core.js'
 import { filterReservedAttributes } from '../renderer.js'
 import { CoraliteError } from '../../shared/errors.js'
-import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState } from '../../shared/tags.js'
+import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState, isFalsyBooleanAttributeValue, isFalsyAriaValue } from '../../shared/tags.js'
 import { isCoraliteNode } from '../../shared/types.js'
 
 /**
@@ -696,7 +696,7 @@ export async function emitFragment ({
 
           if (BOOLEAN_ATTRIBUTES.has(attrLower) && isSingleToken) {
             const rawVal = componentState[item.tokens[0].name]
-            const isFalsy = rawVal === 'false' || rawVal === 'null' || rawVal === 'undefined' || rawVal === '0' || rawVal === 0 || rawVal === '' || rawVal === false || rawVal === null || rawVal === undefined
+            const isFalsy = isFalsyBooleanAttributeValue(rawVal)
             if (isFalsy) {
               delete nodeCopy.attribs[item.name]
             } else {
@@ -713,7 +713,7 @@ export async function emitFragment ({
             }
           } else if (isAriaAttribute(attrLower) && isSingleToken) {
             const rawVal = componentState[item.tokens[0].name]
-            const isFalsy = rawVal === 'false' || rawVal === 'null' || rawVal === 'undefined' || rawVal === '' || rawVal === false || rawVal === null || rawVal === undefined
+            const isFalsy = isFalsyAriaValue(rawVal)
             if (isFalsy) {
               delete nodeCopy.attribs[item.name]
             } else {

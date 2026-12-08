@@ -106,7 +106,7 @@ export function matchesErrorCode (diagCode, targetCodesSet) {
 
   for (const target of targetCodesSet) {
     const targetNorm = String(target).toUpperCase().trim()
-    if (strCode === targetNorm || altDiag === targetNorm || strCode.includes(targetNorm) || targetNorm.includes(strCode)) {
+    if (strCode === targetNorm || altDiag === targetNorm) {
       return true
     }
   }

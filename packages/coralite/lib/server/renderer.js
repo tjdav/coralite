@@ -21,7 +21,8 @@ import {
   resolveComponentSlots,
   NOOP_SIGNAL,
   isAsyncFunction,
-  normalizeFunction
+  normalizeFunction,
+  createIsomorphicContextProxy
 } from '../shared/core.js'
 import {
   replaceToken,
@@ -1783,35 +1784,12 @@ export function createRenderer ({
     let nextPageTokenId = 0
     const pageTokenScope = hash(`${buildId}:${routeObj?.path || pageItem?.path?.pathname || pageContext?.file?.pathname || 'page'}`).slice(0, 8)
 
-    const resolvePageTokenKey = (key, stateObj, routeObjParam) => {
-      if (key === 'route') {
-        return routeObjParam
-      }
-      if (key.startsWith('route.')) {
-        const prop = key.slice(6)
-        return routeObjParam ? routeObjParam[prop] : undefined
-      }
-      if (key.includes('.')) {
-        const parts = key.split('.')
-        let curr = stateObj
-        for (const p of parts) {
-          // eslint-disable-next-line eqeqeq -- intentionally matches null and undefined
-          if (curr == null) {
-            return undefined
-          }
-          curr = curr[p]
-        }
-        return curr
-      }
-      return stateObj ? stateObj[key] : undefined
-    }
-
     const replaceTokenString = (value, stateObj, routeObjParam, preserveUnknown = false) => value.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (match, key) => {
       const found = hasPageTokenKey(key, stateObj, routeObjParam)
       if (!found && preserveUnknown) {
         return match
       }
-      const val = resolvePageTokenKey(key, stateObj, routeObjParam)
+      const val = resolveTokenKey(key, stateObj, routeObjParam)
       return val !== undefined && val !== null ? String(val) : ''
     })
 
@@ -1923,7 +1901,7 @@ export function createRenderer ({
             }
             const singleMatch = attrVal.match(/^\s*\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}\s*$/)
             if (singleMatch && allKnown) {
-              const rawVal = resolvePageTokenKey(singleMatch[1], stateObj, routeObjParam)
+              const rawVal = resolveTokenKey(singleMatch[1], stateObj, routeObjParam)
               let isBooleanCustom = false
               if (isComponentTag) {
                 /** @type {any} */
@@ -2078,7 +2056,7 @@ export function createRenderer ({
             if (child.data && child.data.includes('{{') && !isRawTextElement) {
               const textTokens = getTokensFromString(child.data, true)
               const evaluatedTokens = textTokens.map(token => {
-                const tokenVal = resolvePageTokenKey(token.name, stateObj, routeObjParam)
+                const tokenVal = resolveTokenKey(token.name, stateObj, routeObjParam)
                 const astChildren = resolveTokenAstChildren(tokenVal)
                 return {
                   token,
@@ -2350,41 +2328,17 @@ export function createRenderer ({
           const sourcePlugins = source?.plugins
           const isomorphicPlugins = source?.isomorphicPlugins
 
-          const isoCache = new Map()
-          getterCtx = new Proxy(getterCtx, {
-            get (target, prop, receiver) {
-              if (Reflect.has(target, prop)) {
-                return Reflect.get(target, prop, receiver)
-              }
-              if (isomorphicPlugins && typeof prop === 'string' && prop in isomorphicPlugins) {
-                if (isoCache.has(prop)) {
-                  return isoCache.get(prop)
-                }
-                const fn = isomorphicPlugins[prop]
-                const resolved = typeof fn === 'function' ? fn(receiver) : fn
-                isoCache.set(prop, resolved)
-                return resolved
-              }
-              if (isDevOrTest && sourcePlugins && typeof prop === 'string' && prop in sourcePlugins) {
+          getterCtx = createIsomorphicContextProxy(getterCtx, {
+            isomorphicPlugins,
+            enumeratePluginKeys: true,
+            onSourcePluginAccess: (prop) => {
+              if (isDevOrTest && sourcePlugins && prop in sourcePlugins) {
                 handleError({
                   level: 'WARN',
                   message: `Plugin "${prop}" cannot be accessed directly in isomorphic getters. Fetch or compute plugin data in server(), assign to state, and read from state in getters.`,
                   filePath: pageItem.path?.pathname
                 })
               }
-              return Reflect.get(target, prop, receiver)
-            },
-            has (target, prop) {
-              return Reflect.has(target, prop) || (isomorphicPlugins && prop in isomorphicPlugins)
-            },
-            ownKeys (target) {
-              const keys = new Set(Reflect.ownKeys(target))
-              if (isomorphicPlugins) {
-                for (const k of Object.keys(isomorphicPlugins)) {
-                  keys.add(k)
-                }
-              }
-              return Array.from(keys)
             }
           })
           for (const [gKey, gFn] of Object.entries(pageExports.getters)) {
@@ -3028,7 +2982,9 @@ export function createRenderer ({
         handleError({
           level: 'ERR',
           message: 'MANIFEST MISSING coralite-runtime!',
-          error: new Error(JSON.stringify(scriptResult.manifest))
+          error: scriptResult
+            ? new Error(JSON.stringify(scriptResult.manifest))
+            : new Error('Script manager returned no result')
         })
       } else {
         runtimeChunkPath = scriptResult.manifest['coralite-runtime']
@@ -3784,7 +3740,6 @@ export function createRenderer ({
     const mocksHash = hash(mocksStr)
     const mocksChanged = manifest.testingMocksHash !== mocksHash
 
-    const pagesToRender = []
     const skippedPages = []
     const newManifest = {
       version: MANIFEST_VERSION,
@@ -4597,7 +4552,6 @@ export function createRenderer ({
       renderQueues.delete(buildId)
       sealedQueues.delete(buildId)
       // Clean up local arrays to help GC
-      pagesToRender.length = 0
       skippedPages.length = 0
     }
   }

@@ -1646,3 +1646,58 @@ export function validateSerializable (value, path = 'root', seen = new WeakSet()
     }
   }
 }
+
+/**
+ * Wraps a context object so isomorphic plugin helpers resolve lazily and
+ * non-isomorphic plugin access can be reported.
+ *
+ * @template {Record<string, any>} T
+ * @param {T} target - Context object to wrap.
+ * @param {Object} [options={}] - Proxy options.
+ * @param {Record<string, any>|null} [options.isomorphicPlugins=null] - Isomorphic plugin implementations.
+ * @param {((prop: string) => void)|null} [options.onSourcePluginAccess=null] - Called for every missing property access.
+ * @param {boolean} [options.enumeratePluginKeys=false] - Whether ownKeys lists plugin keys.
+ * @returns {T} Proxied context.
+ */
+export function createIsomorphicContextProxy (target, { isomorphicPlugins = null, onSourcePluginAccess = null, enumeratePluginKeys = false } = {}) {
+  const isoCache = new Map()
+  const hasPlugin = (prop) => Boolean(isomorphicPlugins && typeof prop === 'string' && prop in isomorphicPlugins)
+
+  const handler = {
+    get (ctx, prop, receiver) {
+      if (Reflect.has(ctx, prop)) {
+        return Reflect.get(ctx, prop, receiver)
+      }
+      if (hasPlugin(prop)) {
+        if (isoCache.has(prop)) {
+          return isoCache.get(prop)
+        }
+        const fn = isomorphicPlugins[prop]
+        const resolved = typeof fn === 'function' ? fn(receiver) : fn
+        isoCache.set(prop, resolved)
+        return resolved
+      }
+      if (onSourcePluginAccess && typeof prop === 'string') {
+        onSourcePluginAccess(prop)
+      }
+      return Reflect.get(ctx, prop, receiver)
+    },
+    has (ctx, prop) {
+      return Reflect.has(ctx, prop) || hasPlugin(prop)
+    }
+  }
+
+  if (enumeratePluginKeys) {
+    handler.ownKeys = (ctx) => {
+      const keys = new Set(Reflect.ownKeys(ctx))
+      if (isomorphicPlugins) {
+        for (const k of Object.keys(isomorphicPlugins)) {
+          keys.add(k)
+        }
+      }
+      return Array.from(keys)
+    }
+  }
+
+  return new Proxy(target, handler)
+}

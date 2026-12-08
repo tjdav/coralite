@@ -225,6 +225,25 @@ function partitionAst (root) {
 }
 
 /**
+ * Reports a CSS processing failure through the configured error handler.
+ *
+ * @param {CoraliteOnError|undefined} onError - Error handler callback.
+ * @param {string} message - Failure description.
+ * @param {any} error - Thrown error.
+ */
+function reportCssError (onError, message, error) {
+  if (typeof onError === 'function') {
+    onError({
+      level: 'ERR',
+      message,
+      error
+    })
+  } else {
+    console.error(message, error)
+  }
+}
+
+/**
  * Transforms component CSS:
  * - In 'nesting' mode: Unwraps top-level pure :host rules into declarations; converts parameterized :host(...) to &.class; converts ::slotted(selector) to (& > slot > selector, & > selector[slot]).
  * - In 'scope' mode: Converts top-level pure :host rules to :scope; converts parameterized :host(...) to :scope.class; converts ::slotted(selector) to (:scope > slot > selector, :scope > selector[slot]).
@@ -388,16 +407,7 @@ export async function transformCss (css, onError, options = {}) {
             }
           }
         } catch (error) {
-          const message = 'Error parsing selector: ' + rule.selector
-          if (typeof onError === 'function') {
-            onError({
-              level: 'ERR',
-              message,
-              error
-            })
-          } else {
-            console.error(message, error)
-          }
+          reportCssError(onError, 'Error parsing selector: ' + rule.selector, error)
         }
       }
     }
@@ -409,15 +419,8 @@ export async function transformCss (css, onError, options = {}) {
       root = postcss.parse(css)
     } catch (error) {
       const message = 'Error processing CSS: ' + (error.message || error)
-      if (typeof onError === 'function') {
-        onError({
-          level: 'ERR',
-          message,
-          error
-        })
-      } else {
-        console.error(message, error)
-      }
+
+      reportCssError(onError, message, error)
       return {
         regularCss: css,
         slottedCss: ''
@@ -434,15 +437,8 @@ export async function transformCss (css, onError, options = {}) {
       regularCss = regResult.css
     } catch (error) {
       const message = 'Error processing CSS: ' + (error.message || error)
-      if (typeof onError === 'function') {
-        onError({
-          level: 'ERR',
-          message,
-          error
-        })
-      } else {
-        console.error(message, error)
-      }
+
+      reportCssError(onError, message, error)
       regularCss = css
     }
 
@@ -451,15 +447,8 @@ export async function transformCss (css, onError, options = {}) {
       slottedCss = slotResult.css
     } catch (error) {
       const message = 'Error processing CSS: ' + (error.message || error)
-      if (typeof onError === 'function') {
-        onError({
-          level: 'ERR',
-          message,
-          error
-        })
-      } else {
-        console.error(message, error)
-      }
+
+      reportCssError(onError, message, error)
       slottedCss = ''
     }
 
@@ -480,15 +469,8 @@ export async function transformCss (css, onError, options = {}) {
       : output
   } catch (error) {
     const message = 'Error processing CSS: ' + (error.message || error)
-    if (typeof onError === 'function') {
-      onError({
-        level: 'ERR',
-        message,
-        error
-      })
-    } else {
-      console.error(message, error)
-    }
+
+    reportCssError(onError, message, error)
     return wantsSplit
       ? {
         regularCss: css,

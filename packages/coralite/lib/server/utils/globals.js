@@ -1,6 +1,72 @@
 import { createCoraliteElement, createCoraliteTextNode, createCoraliteComment, createCoraliteComponent } from './dom.js'
 
 /**
+ * Registers an event listener in a listener registry.
+ * @param {Map<string, Set<{listener: Function, options?: any}>>} listeners - Listener registry.
+ * @param {string} type - Event type.
+ * @param {Function} listener - Listener callback.
+ * @param {Object} [options] - Listener options.
+ */
+function addListener (listeners, type, listener, options) {
+  if (typeof listener !== 'function') {
+    return
+  }
+  if (!listeners.has(type)) {
+    listeners.set(type, new Set())
+  }
+  listeners.get(type).add({
+    listener,
+    options
+  })
+}
+
+/**
+ * Removes an event listener from a listener registry.
+ * @param {Map<string, Set<{listener: Function, options?: any}>>} listeners - Listener registry.
+ * @param {string} type - Event type.
+ * @param {Function} listener - Listener callback.
+ */
+function removeListener (listeners, type, listener) {
+  if (!listeners.has(type)) {
+    return
+  }
+  const set = listeners.get(type)
+  for (const item of set) {
+    if (item.listener === listener) {
+      set.delete(item)
+      break
+    }
+  }
+}
+
+/**
+ * Dispatches an event through a listener registry.
+ * @param {Map<string, Set<{listener: Function, options?: any}>>} listeners - Listener registry.
+ * @param {any} target - Target bound as `this` for listeners.
+ * @param {any} event - Event to dispatch.
+ * @returns {boolean}
+ */
+function dispatchListeners (listeners, target, event) {
+  if (!event || typeof event.type !== 'string') {
+    return false
+  }
+  if (!listeners.has(event.type)) {
+    return true
+  }
+  const set = Array.from(listeners.get(event.type))
+  for (const item of set) {
+    try {
+      item.listener.call(target, event)
+    } catch (err) {
+      queueMicrotask(() => {
+        throw err
+      })
+    }
+  }
+  return !event.defaultPrevented
+}
+
+/**
  * Server representation of the DOM Document interface.
  */
 export class CoraliteDocument {
@@ -61,16 +127,7 @@ export class CoraliteDocument {
    * @param {Object} [options] - Listener options
    */
   addEventListener (type, listener, options) {
-    if (typeof listener !== 'function') {
-      return
-    }
-    if (!this._listeners.has(type)) {
-      this._listeners.set(type, new Set())
-    }
-    this._listeners.get(type).add({
-      listener,
-      options
-    })
+    addListener(this._listeners, type, listener, options)
   }
 
   /**
@@ -79,16 +136,7 @@ export class CoraliteDocument {
    * @param {Function} listener - Listener callback
    */
   removeEventListener (type, listener) {
-    if (!this._listeners.has(type)) {
-      return
-    }
-    const set = this._listeners.get(type)
-    for (const item of set) {
-      if (item.listener === listener) {
-        set.delete(item)
-        break
-      }
-    }
+    removeListener(this._listeners, type, listener)
   }
 
   /**
@@ -97,23 +145,7 @@ export class CoraliteDocument {
    * @returns {boolean}
    */
   dispatchEvent (event) {
-    if (!event || typeof event.type !== 'string') {
-      return false
-    }
-    if (!this._listeners.has(event.type)) {
-      return true
-    }
-    const set = Array.from(this._listeners.get(event.type))
-    for (const item of set) {
-      try {
-        item.listener.call(this, event)
-      } catch (err) {
-        queueMicrotask(() => {
-          throw err
-        })
-      }
-    }
-    return !event.defaultPrevented
+    return dispatchListeners(this._listeners, this, event)
   }
 
   /**
@@ -230,47 +262,13 @@ export function createVirtualWindow (context = {}) {
       origin
     },
     addEventListener (type, listener, options) {
-      if (typeof listener !== 'function') {
-        return
-      }
-      if (!winListeners.has(type)) {
-        winListeners.set(type, new Set())
-      }
-      winListeners.get(type).add({
-        listener,
-        options
-      })
+      addListener(winListeners, type, listener, options)
     },
     removeEventListener (type, listener) {
-      if (!winListeners.has(type)) {
-        return
-      }
-      const set = winListeners.get(type)
-      for (const item of set) {
-        if (item.listener === listener) {
-          set.delete(item)
-          break
-        }
-      }
+      removeListener(winListeners, type, listener)
     },
     dispatchEvent (event) {
-      if (!event || typeof event.type !== 'string') {
-        return false
-      }
-      if (!winListeners.has(event.type)) {
-        return true
-      }
-      const set = Array.from(winListeners.get(event.type))
-      for (const item of set) {
-        try {
-          item.listener.call(win, event)
-        } catch (err) {
-          queueMicrotask(() => {
-            throw err
-          })
-        }
-      }
-      return !event.defaultPrevented
+      return dispatchListeners(winListeners, win, event)
     },
     getComputedStyle (element) {
       return element?.style || {}

@@ -381,45 +381,27 @@ export async function evaluateDevelopment ({
     throw new CoraliteError('SourceTextModule is not available. Please run Node.js with --experimental-vm-modules to use Development mode.')
   }
 
-  const serverStore = app?.options?.store ? createServerStore(app.options.store) : undefined
-  const reactiveStore = app?.options?.store ? createStore(app.options.store) : undefined
-
-  const context = {
-    state: state || {},
-    page,
-    route: route || page?.route,
-    root,
+  const {
+    context,
+    serverUtils,
+    virtualWindow,
+    createExecutionErrorFn,
+    cachedBoundPlugins
+  } = await createEvaluationContext({
     module,
-    id: contextId,
+    state,
+    page,
+    route,
+    root,
+    contextId,
     session,
-    app,
     noHydration,
-    contextFrames,
-    isServer: true,
-    isClient: false,
-    store: serverStore,
-    serverStore,
-    reactiveStore
-  }
-
-  const serverUtils = {
-    ...serverUtilsBase,
-    ...source.utils
-  }
-
-  const virtualWindow = serverUtilsBase.createVirtualWindow(context)
-  context.window = virtualWindow
-  context.document = virtualWindow.document
-
-  const bindPluginsFn = bindPlugins || (async () => ({}))
-  const createExecutionErrorFn = createExecutionError || ((err) => err)
-
-  const cachedBoundPlugins = await bindPluginsFn(source?.plugins || {}, context)
-
-  if (session && session.source) {
-    session.source.currentSourceContextId = contextId
-    session.source.contextInstances[contextId] = context
-  }
+    app,
+    source,
+    bindPlugins,
+    createExecutionError,
+    contextFrames
+  })
 
   const boundDefineComponent = (options) => (defineComponent ? defineComponent(options, symmetricalContext) : options)
 
@@ -532,26 +514,12 @@ export async function evaluateDevelopment ({
   }
 
   if (isPage) {
-    const pageExports = {}
-    let hasPageExport = false
-    for (const key of RECOGNIZED_PAGE_EXPORTS) {
-      if (key in script.namespace && script.namespace[key] !== undefined) {
-        pageExports[key] = script.namespace[key]
-        hasPageExport = true
-      }
-    }
+    const { exports: pageExports, hasExport: hasPageExport } = selectRecognizedExports(script.namespace, RECOGNIZED_PAGE_EXPORTS)
     return hasPageExport ? pageExports : {}
   }
 
   if (defineComponent) {
-    const namedExports = {}
-    let hasRecognizedExport = false
-    for (const key of RECOGNIZED_COMPONENT_EXPORTS) {
-      if (key in script.namespace && script.namespace[key] !== undefined) {
-        namedExports[key] = script.namespace[key]
-        hasRecognizedExport = true
-      }
-    }
+    const { exports: namedExports, hasExport: hasRecognizedExport } = selectRecognizedExports(script.namespace, RECOGNIZED_COMPONENT_EXPORTS)
     if (hasRecognizedExport) {
       return boundDefineComponent(namedExports)
     }
@@ -562,6 +530,111 @@ export async function evaluateDevelopment ({
     componentId: module.id,
     filePath: moduleComponent.path.pathname
   })
+}
+
+/**
+ * Selects recognized exports from a module namespace.
+ *
+ * @param {Record<string, any>} namespace - Module namespace or exports object.
+ * @param {string[]} recognized - Recognized export names.
+ * @returns {{ exports: Record<string, any>, hasExport: boolean }} Selected exports.
+ */
+function selectRecognizedExports (namespace, recognized) {
+  const exports = {}
+  let hasExport = false
+  for (const key of recognized) {
+    if (key in namespace && namespace[key] !== undefined) {
+      exports[key] = namespace[key]
+      hasExport = true
+    }
+  }
+  return {
+    exports,
+    hasExport
+  }
+}
+
+/**
+ * Creates the shared context used to evaluate a module on the server.
+ *
+ * @param {Object} options - Evaluation options from evaluateDevelopment/evaluateProduction.
+ * @param {CoraliteModule} options.module - The Coralite module to parse.
+ * @param {CoraliteModuleDefinitions} options.state - Replacement tokens for the component.
+ * @param {CoralitePage} options.page - The global page object.
+ * @param {Object} [options.route] - Route object.
+ * @param {any} options.root - The Coralite module to parse.
+ * @param {string} options.contextId - Context id.
+ * @param {CoraliteSession} options.session - Render context.
+ * @param {boolean} options.noHydration - No hydration flag.
+ * @param {Object} options.app - The Coralite instance.
+ * @param {Object} options.source - Framework source context.
+ * @param {Function} options.bindPlugins - Function to bind plugins.
+ * @param {Function} options.createExecutionError - Function to create execution errors.
+ * @param {Array<Record<string|symbol, any>>} [options.contextFrames] - Threaded context frames.
+ * @returns {Promise<{ context: any, serverUtils: any, virtualWindow: any, createExecutionErrorFn: Function, cachedBoundPlugins: any }>}
+ */
+async function createEvaluationContext ({
+  module,
+  state,
+  page,
+  route,
+  root,
+  contextId,
+  session,
+  noHydration,
+  app,
+  source,
+  bindPlugins,
+  createExecutionError,
+  contextFrames = []
+}) {
+  const serverStore = app?.options?.store ? createServerStore(app.options.store) : undefined
+  const reactiveStore = app?.options?.store ? createStore(app.options.store) : undefined
+
+  const context = {
+    state: state || {},
+    page,
+    route: route || page?.route,
+    root,
+    module,
+    id: contextId,
+    session,
+    app,
+    noHydration,
+    contextFrames,
+    isServer: true,
+    isClient: false,
+    store: serverStore,
+    serverStore,
+    reactiveStore
+  }
+
+  const serverUtils = {
+    ...serverUtilsBase,
+    ...source.utils
+  }
+
+  const virtualWindow = serverUtilsBase.createVirtualWindow(context)
+  context.window = virtualWindow
+  context.document = virtualWindow.document
+
+  const bindPluginsFn = bindPlugins || (async () => ({}))
+  const createExecutionErrorFn = createExecutionError || ((err) => err)
+
+  const cachedBoundPlugins = await bindPluginsFn(source?.plugins || {}, context)
+
+  if (session && session.source) {
+    session.source.currentSourceContextId = contextId
+    session.source.contextInstances[contextId] = context
+  }
+
+  return {
+    context,
+    serverUtils,
+    virtualWindow,
+    createExecutionErrorFn,
+    cachedBoundPlugins
+  }
 }
 
 /**
@@ -786,26 +859,12 @@ export async function evaluateProduction ({
   }
 
   if (isPage) {
-    const pageExports = {}
-    let hasPageExport = false
-    for (const key of RECOGNIZED_PAGE_EXPORTS) {
-      if (key in moduleMock.exports && moduleMock.exports[key] !== undefined) {
-        pageExports[key] = moduleMock.exports[key]
-        hasPageExport = true
-      }
-    }
+    const { exports: pageExports, hasExport: hasPageExport } = selectRecognizedExports(moduleMock.exports, RECOGNIZED_PAGE_EXPORTS)
     return hasPageExport ? pageExports : {}
   }
 
   if (defineComponent) {
-    const namedExports = {}
-    let hasRecognizedExport = false
-    for (const key of RECOGNIZED_COMPONENT_EXPORTS) {
-      if (key in moduleMock.exports && moduleMock.exports[key] !== undefined) {
-        namedExports[key] = moduleMock.exports[key]
-        hasRecognizedExport = true
-      }
-    }
+    const { exports: namedExports, hasExport: hasRecognizedExport } = selectRecognizedExports(moduleMock.exports, RECOGNIZED_COMPONENT_EXPORTS)
     if (hasRecognizedExport) {
       return defineComponent(namedExports, symmetricalContext)
     }
