@@ -46,6 +46,40 @@ export function validateAndNormalizeRedirect (redirect, filePath) {
 }
 
 /**
+ * Escapes a value for HTML text and quoted attribute contexts.
+ *
+ * @param {string} value - Raw value.
+ * @returns {string} Escaped value.
+ */
+function escapeHtml (value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/**
+ * Serializes a value as a single-quoted inline-script string literal.
+ * Escapes script-closing sequences and line separators so the value cannot
+ * terminate the surrounding script or break the string.
+ *
+ * @param {string} value - Raw value.
+ * @returns {string} Safe JavaScript string literal.
+ */
+function serializeScriptString (value) {
+  const escaped = String(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+  return `'${escaped}'`
+}
+
+/**
  * Generates the minimal HTML redirect stub.
  *
  * @param {string} to - Target URL or path.
@@ -54,21 +88,22 @@ export function validateAndNormalizeRedirect (redirect, filePath) {
  * @returns {string} Minimal HTML redirect stub string.
  */
 export function generateRedirectStub (to, options = {}) {
+  const htmlTo = escapeHtml(to)
   const inlineScript = options.noInline === true
     ? ''
     : `
-  <script>location.replace('${to}')</script>`
+  <script>location.replace(${serializeScriptString(to)})</script>`
 
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=${to}">
-  <link rel="canonical" href="${to}">
+  <meta http-equiv="refresh" content="0; url=${htmlTo}">
+  <link rel="canonical" href="${htmlTo}">
   <title>Redirecting...</title>${inlineScript}
 </head>
 <body>
-  <p>Redirecting to <a href="${to}">${to}</a></p>
+  <p>Redirecting to <a href="${htmlTo}">${htmlTo}</a></p>
 </body>
 </html>`
 }
