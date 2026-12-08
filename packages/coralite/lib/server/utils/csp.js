@@ -120,6 +120,54 @@ function allowsInline (sources) {
   return Boolean(sources && sources.includes("'unsafe-inline'"))
 }
 
+const SCRIPT_DIRECTIVE_PATTERN = /^script-src(?:-elem|-attr)?$/
+
+/**
+ * Returns whether a CSP source expression is forbidden when no inline script is permitted.
+ * Nonces and hashes are forbidden because Manifest V3 rejects them in script directives.
+ * @param {string} source - A single CSP source expression.
+ * @returns {boolean}
+ */
+function isForbiddenScriptSource (source) {
+  return source === "'unsafe-inline'" || /^'nonce-/.test(source) || /^'sha(?:256|384|512)-/.test(source)
+}
+
+/**
+ * Splits a directive value into individual source expressions.
+ * @param {string|string[]|undefined} value - Directive value as authored in config.
+ * @returns {string[]}
+ */
+export function tokenizeDirectiveSources (value) {
+  const values = Array.isArray(value) ? value : [value]
+  return values
+    .filter(item => item !== undefined && item !== null)
+    .flatMap(item => String(item).trim().split(/\s+/))
+    .filter(Boolean)
+}
+
+/**
+ * Lists forbidden sources in script directives when noInline is enabled.
+ * @param {Record<string, string|string[]>} [directives={}] - CSP directive map.
+ * @returns {Array<{ directive: string, source: string }>}
+ */
+export function findNoInlineScriptViolations (directives = {}) {
+  const violations = []
+  for (const [directive, value] of Object.entries(directives)) {
+    if (!SCRIPT_DIRECTIVE_PATTERN.test(directive)) {
+      continue
+    }
+    for (const source of tokenizeDirectiveSources(value)) {
+      if (isForbiddenScriptSource(source)) {
+        violations.push({
+          directive,
+          source
+        })
+      }
+    }
+  }
+  return violations
+}
+
 /**
  * Formats CSP directives into a single header / meta content string
  * @param {Record<string, string|string[]>} [directives={}] - Map of directive names to source lists
@@ -162,12 +210,19 @@ export function formatCSPDirectives (directives = {}, { scriptHashes = [], style
     }
   }
 
-  if (noInline && merged['script-src']) {
-    merged['script-src'] = merged['script-src'].filter(s => s !== "'unsafe-inline'")
-  }
-
-  if (noInline && !merged['script-src']) {
-    merged['script-src'] = ["'self'"]
+  if (noInline) {
+    for (const directive of Object.keys(merged)) {
+      if (!SCRIPT_DIRECTIVE_PATTERN.test(directive)) {
+        continue
+      }
+      merged[directive] = tokenizeDirectiveSources(merged[directive]).filter(source => !isForbiddenScriptSource(source))
+      if (merged[directive].length === 0) {
+        delete merged[directive]
+      }
+    }
+    if (!merged['script-src']) {
+      merged['script-src'] = ["'self'"]
+    }
   }
 
   // style-src handling

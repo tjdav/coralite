@@ -50,6 +50,7 @@ import {
   resolveNonce,
   resolveCspConfig,
   formatCSPDirectives,
+  findNoInlineScriptViolations,
   injectCSPMeta
 } from './utils/csp.js'
 import picomatch from 'picomatch'
@@ -2658,7 +2659,10 @@ export function createRenderer ({
     )
 
     const hashAlgo = cspConfig.hashAlgorithm || 'sha256'
-    const isExternalScripts = cspConfig.enabled !== false && cspConfig.externalScripts === true
+    const isNoInline = cspConfig.noInline === true
+    // noInline is a build guarantee independent of CSP header emission: it keeps
+    // externalizing scripts even when csp.enabled is false (e.g. Manifest V3 owns the CSP).
+    const isExternalScripts = (cspConfig.enabled !== false && cspConfig.externalScripts === true) || isNoInline
     const isExternalStyles = cspConfig.enabled !== false && cspConfig.externalStyles === true
     const scriptHashes = []
     const styleHashes = []
@@ -3290,18 +3294,13 @@ export function createRenderer ({
         ...(pageCspDirectives || {})
       }
 
-      if (cspConfig.noInline === true) {
-        const scriptDirective = mergedDirectives['script-src']
-        let sources = []
-        if (Array.isArray(scriptDirective)) {
-          sources = scriptDirective
-        } else if (typeof scriptDirective === 'string') {
-          sources = [scriptDirective]
-        }
-        if (sources.some(src => src === "'unsafe-inline'")) {
+      if (isNoInline) {
+        const violations = findNoInlineScriptViolations(mergedDirectives)
+        if (violations.length > 0) {
           handleError({
             level: 'ERR',
-            message: 'CSP directive "script-src" contains ' + "'unsafe-inline'" + ', which is not permitted when csp.noInline is enabled.',
+            message: 'CSP script directive contains sources that are not permitted when csp.noInline is enabled: ' +
+              violations.map(violation => `"${violation.directive}" ${violation.source}`).join(', ') + '.',
             filePath: pageItem.path?.pathname
           })
         }
@@ -3325,7 +3324,9 @@ export function createRenderer ({
 
       /** @type {'nonce' | 'external' | 'hash'} */
       let cspMode = 'hash'
-      if (nonce) {
+      if (isNoInline) {
+        cspMode = 'external'
+      } else if (nonce) {
         cspMode = 'nonce'
       } else if (isExternalScripts) {
         cspMode = 'external'
@@ -3334,7 +3335,7 @@ export function createRenderer ({
       cspResult = {
         mode: cspMode,
         nonce: nonce || null,
-        scriptHashes: nonce ? [] : scriptHashes,
+        scriptHashes: (nonce || isNoInline) ? [] : scriptHashes,
         styleHashes: (nonce || isExternalStyles) ? [] : styleHashes,
         header: formattedHeader,
         directives: mergedDirectives
