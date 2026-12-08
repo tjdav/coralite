@@ -7,8 +7,6 @@ export default defineConfig({
   pages: 'pages',
   base: './',
   baseURL: './',
-  reconcile: 'minimal',
-  compilerOptimizations: 'all',
   plugins: [lists()],
   externalStyles: ['/css/currentStyle.css']
 })
