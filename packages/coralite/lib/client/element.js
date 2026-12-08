@@ -2244,10 +2244,6 @@ export class CoraliteElement extends BaseElement {
 
     const consumerItems = normalizeConsumerItems(consume)
 
-    if (!this._contextCallbacks) {
-      this._contextCallbacks = []
-    }
-
     for (const item of consumerItems) {
       let satisfied = false
 
@@ -2325,16 +2321,6 @@ export class CoraliteElement extends BaseElement {
   }
 
   /**
-   * Asserts that state mutation inside an observer callback does not create a direct cyclic dependency.
-   * Dev/test detection honours the live runtime mode (`window.__coralite__.mode`) with a
-   * `process.env.NODE_ENV` fallback, see {@link isDevRuntime}.
-   * In dev/test: logs warning for any mutation, and throws CoraliteError on direct cycles.
-   * In prod: silently permits non-cyclic cascades, and aborts direct cycles (reporting via console.error and coralite-error event).
-   * @param {string|symbol} p - Property being mutated.
-   * @returns {boolean} True if the mutation is permitted; false if aborted.
-   * @protected
-   */
-  /**
    * Trips the circuit breaker when an infinite reactivity loop is detected.
    * @param {string} reason - Description of why the circuit breaker tripped.
    * @protected
@@ -2394,7 +2380,14 @@ export class CoraliteElement extends BaseElement {
   }
 
   /**
-   *
+   * Asserts that state mutation inside an observer callback does not create a direct cyclic dependency.
+   * Dev/test detection honours the live runtime mode (`window.__coralite__.mode`) with a
+   * `process.env.NODE_ENV` fallback, see {@link isDevRuntime}.
+   * In dev/test: logs warning for any mutation, and throws CoraliteError on direct cycles.
+   * In prod: silently permits non-cyclic cascades, and aborts direct cycles (reporting via console.error and coralite-error event).
+   * @param {string|symbol} p - Property being mutated.
+   * @returns {boolean} True if the mutation is permitted; false if aborted.
+   * @protected
    */
   _assertNotObservingStateMutation (p) {
     if (!this._isExecutingObserver) {
@@ -4796,11 +4789,6 @@ export class CoraliteElement extends BaseElement {
     return ownSlots
   }
 
-  /**
-   * Evaluates and projects Light DOM elements into their respective `<slot>` nodes.
-   * Invokes component-specific slot transformation functions.
-   * @private
-   */
   /**
    * Applies the returned result of a slot function or observer callback to the slot element.
    * Handles single Nodes, Node arrays, strings, null/empty clears, undefined no-ops, and Promises.
