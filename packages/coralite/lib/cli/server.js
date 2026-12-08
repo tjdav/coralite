@@ -119,6 +119,31 @@ function getPageRequestKeys (absolutePath, pagesRoot) {
 }
 
 /**
+ * Normalizes the fixtures configuration from the app or the user config.
+ *
+ * @param {any} coralite - Coralite app instance.
+ * @param {any} config - Resolved configuration.
+ * @returns {{ pages?: string, prefix?: string } | null} Normalized fixtures config.
+ */
+function normalizeFixturesConfig (coralite, config) {
+  return coralite?.options?.fixtures || (typeof config.fixtures === 'object' && config.fixtures !== null ? config.fixtures : null) || (typeof config.fixtures === 'string' ? {
+    pages: config.fixtures,
+    prefix: '/__fixtures__'
+  } : null)
+}
+
+/**
+ * Maps a style input path to its served CSS URL.
+ *
+ * @param {string} input - Style input path.
+ * @returns {string} Served CSS URL.
+ */
+function toExternalStyleUrl (input) {
+  const ext = input.split('.').pop()
+  return '/assets/css/' + input.split('/').pop().replace(`.${ext}`, '.css')
+}
+
+/**
  * Resolves the requested path to a file or a virtual page.
  *
  * @param {string} reqPath - The requested URL path.
@@ -136,10 +161,7 @@ export async function resolveSource (reqPath, extension, config, coralite, memor
     return rel !== '..' && !rel.startsWith(`..${sep}`) && rel !== '' ? true : candidatePath === rootPath
   }
 
-  const fixturesConfig = coralite?.options?.fixtures || (typeof config.fixtures === 'object' && config.fixtures !== null ? config.fixtures : null) || (typeof config.fixtures === 'string' ? {
-    pages: config.fixtures,
-    prefix: '/__fixtures__'
-  } : null)
+  const fixturesConfig = normalizeFixturesConfig(coralite, config)
   const fixturePrefix = fixturesConfig?.prefix || '/__fixtures__'
   const isFixtureRequest = Boolean(
     fixturesConfig?.pages && (
@@ -395,10 +417,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
      * @param {CoraliteConfig} cfg - Coralite configuration.
      * @returns {Set<string>} Configured external stylesheet URLs.
      */
-    const getExternalStyleUrls = (cfg) => new Set((cfg.styles?.input || []).map(input => {
-      const ext = input.split('.').pop()
-      return '/assets/css/' + input.split('/').pop().replace(`.${ext}`, '.css')
-    }))
+    const getExternalStyleUrls = (cfg) => new Set((cfg.styles?.input || []).map(toExternalStyleUrl))
 
     externalStyleUrls = getExternalStyleUrls(currentConfig)
 
@@ -506,6 +525,49 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         managedAssets: null
       }
       pageCache.set(keys, entry)
+    }
+
+    /**
+     * Creates the page-cache build callback shared by dev builds and on-demand rebuilds.
+     *
+     * @param {Object} options - Callback options.
+     * @param {string} options.rebuildScript - Live-reload script injected before </body>.
+     * @param {string} options.pagesRoot - Pages root used to derive request keys.
+     * @param {string} [options.fallbackSourcePath] - Source path used when the result has none.
+     * @returns {(buildResult: any) => Promise<any>} Build callback.
+     */
+    const createPageCacheBuildCallback = ({ rebuildScript, pagesRoot, fallbackSourcePath = null }) => async (buildResult) => {
+      if (!buildResult || !buildResult.content) {
+        return buildResult
+      }
+      // inject a script to enable live reload via Server-Sent Events
+      const injectedHtml = buildResult.content.replace(/<\/body>/i, rebuildScript)
+
+      const sourcePathname = buildResult.sourcePath || fallbackSourcePath || buildResult.path.pathname
+      const sourceKeys = getPageRequestKeys(sourcePathname, pagesRoot)
+      const generatedKeys = getPageRequestKeys(buildResult.path.pathname, pagesRoot)
+
+      for (const key of new Set([...sourceKeys, ...generatedKeys])) {
+        if (key !== sourcePathname) {
+          memoryPageSource.set(key, sourcePathname)
+        }
+      }
+
+      // A dynamic page produces one document per enumerated locale
+      // while sharing a single source-path key. Caching the current
+      // document under that shared key would let the last built
+      // locale win for every locale, so only concrete keys are
+      // populated for dynamic routes.
+      const htmlKeys = buildResult.route?.dynamic ? generatedKeys : [...sourceKeys, ...generatedKeys]
+
+      setPageCache(htmlKeys, injectedHtml)
+
+      return {
+        path: buildResult.path,
+        sourcePath: buildResult.sourcePath,
+        content: injectedHtml,
+        duration: buildResult.duration
+      }
     }
 
     const getPageCache = (key) => {
@@ -783,10 +845,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         assets: currentConfig.assets,
         styles: currentConfig.styles,
         csp: currentConfig.csp,
-        externalStyles: currentConfig.styles?.input?.map(input => {
-          const ext = input.split('.').pop()
-          return '/assets/css/' + input.split('/').pop().replace(`.${ext}`, '.css')
-        }),
+        externalStyles: currentConfig.styles?.input?.map(toExternalStyleUrl),
         baseURL: currentConfig.baseURL,
         cleanUrls: currentConfig.cleanUrls,
         viewTransitions: currentConfig.viewTransitions,
@@ -815,35 +874,10 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         compilePromise = compilePromise.then(async () => {
           try {
             const rebuildScript = buildLiveReloadScript(currentConfig)
-            await coralite.build(null, { dynamicPaths: [] }, async (buildResult) => {
-              if (!buildResult || !buildResult.content) {
-                return buildResult
-              }
-              const injectedHtml = buildResult.content.replace(/<\/body>/i, rebuildScript)
-              const sourcePathname = buildResult.sourcePath || buildResult.path.pathname
-              const sourceKeys = getPageRequestKeys(sourcePathname, config.pages)
-              const generatedKeys = getPageRequestKeys(buildResult.path.pathname, config.pages)
-
-              for (const key of new Set([...sourceKeys, ...generatedKeys])) {
-                memoryPageSource.set(key, sourcePathname)
-              }
-
-              // A dynamic page produces one document per enumerated locale
-              // while sharing a single source-path key. Caching the current
-              // document under that shared key would let the last built
-              // locale win for every locale, so only concrete keys are
-              // populated for dynamic routes.
-              const htmlKeys = buildResult.route?.dynamic ? generatedKeys : [...sourceKeys, ...generatedKeys]
-
-              setPageCache(htmlKeys, injectedHtml)
-
-              return {
-                path: buildResult.path,
-                sourcePath: buildResult.sourcePath,
-                content: injectedHtml,
-                duration: buildResult.duration
-              }
-            })
+            await coralite.build(null, { dynamicPaths: [] }, createPageCacheBuildCallback({
+              rebuildScript,
+              pagesRoot: config.pages
+            }))
 
             await writeOutputFiles()
           } catch (error) {
@@ -1043,10 +1077,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
               rebuildScript = buildLiveReloadScript(currentConfig)
             }
 
-            const fixturesConfig = coralite?.options?.fixtures || (typeof currentConfig.fixtures === 'object' && currentConfig.fixtures !== null ? currentConfig.fixtures : null) || (typeof currentConfig.fixtures === 'string' ? {
-              pages: currentConfig.fixtures,
-              prefix: '/__fixtures__'
-            } : null)
+            const fixturesConfig = normalizeFixturesConfig(coralite, currentConfig)
             const basePagesRoot = (result.isFixture && fixturesConfig?.pages)
               ? normalize(fixturesConfig.pages)
               : normalize(currentConfig.pages)
@@ -1065,39 +1096,11 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
               }
             }
 
-            const buildCallback = async (buildResult) => {
-              if (!buildResult || !buildResult.content) {
-                return buildResult
-              }
-              // inject a script to enable live reload via Server-Sent Events
-              const injectedHtml = buildResult.content.replace(/<\/body>/i, rebuildScript)
-
-              const sourcePathname = buildResult.sourcePath || pathname
-              const sourceKeys = getPageRequestKeys(sourcePathname, basePagesRoot)
-              const generatedKeys = getPageRequestKeys(buildResult.path.pathname, basePagesRoot)
-
-              for (const key of new Set([...sourceKeys, ...generatedKeys])) {
-                if (key !== sourcePathname) {
-                  memoryPageSource.set(key, sourcePathname)
-                }
-              }
-
-              // A dynamic page produces one document per enumerated locale
-              // while sharing a single source-path key. Caching the current
-              // document under that shared key would let the last built
-              // locale win for every locale, so only concrete keys are
-              // populated for dynamic routes.
-              const htmlKeys = buildResult.route?.dynamic ? generatedKeys : [...sourceKeys, ...generatedKeys]
-
-              setPageCache(htmlKeys, injectedHtml)
-
-              return {
-                path: buildResult.path,
-                sourcePath: buildResult.sourcePath,
-                content: injectedHtml,
-                duration: buildResult.duration
-              }
-            }
+            const buildCallback = createPageCacheBuildCallback({
+              rebuildScript,
+              pagesRoot: basePagesRoot,
+              fallbackSourcePath: pathname
+            })
 
             const findMatchingDocument = (documents) => documents.find(matchedDoc => {
               if (!matchedDoc || !matchedDoc.content) {
