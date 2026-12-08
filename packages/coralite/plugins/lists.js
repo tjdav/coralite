@@ -831,7 +831,7 @@ export const listsPlugin = definePlugin({
       function groupItems (items = [], groupBy = null) {
         if (typeof groupBy !== 'function' || !Array.isArray(items) || items.length === 0) {
           return {
-            flatItems: Array.isArray(items) ? [...items] : [],
+            flatItems: Array.isArray(items) ? items : [],
             groups: []
           }
         }
@@ -1088,8 +1088,9 @@ export const listsPlugin = definePlugin({
 
         function createElementForItem (item) {
           const k = effectiveKey(item)
-          if (elementMap.has(k)) {
-            return elementMap.get(k)
+          const existing = elementMap.get(k)
+          if (existing) {
+            return existing
           }
 
           let el
@@ -1640,8 +1641,9 @@ export const listsPlugin = definePlugin({
 
         function createElementForItem (item) {
           const k = effectiveKey(item)
-          if (elementMap.has(k)) {
-            return elementMap.get(k)
+          const existing = elementMap.get(k)
+          if (existing) {
+            return existing
           }
 
           let el
@@ -1670,24 +1672,22 @@ export const listsPlugin = definePlugin({
             return
           }
 
-          const newChildren = []
+          container.replaceChildren()
 
           if (topSentinel) {
-            newChildren.push(topSentinel)
+            container.appendChild(topSentinel)
           }
 
           for (const item of items) {
             const el = createElementForItem(item)
             if (el) {
-              newChildren.push(el)
+              container.appendChild(el)
             }
           }
 
           if (bottomSentinel) {
-            newChildren.push(bottomSentinel)
+            container.appendChild(bottomSentinel)
           }
-
-          container.replaceChildren(...newChildren)
         }
 
         renderAll()
