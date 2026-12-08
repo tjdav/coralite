@@ -1485,6 +1485,64 @@ export class CoraliteElement extends BaseElement {
   }
 
   /**
+   * Returns the cached getter context for a key, creating it on first use.
+   *
+   * @param {string} key - Getter key.
+   * @param {Object} target - Raw state target.
+   * @param {Object} options - Component options.
+   * @param {Function} getRef - Ref resolver.
+   * @param {Set<string>} directDeps - Dependency set for this getter.
+   * @param {AbortSignal} signal - Active getter signal.
+   * @param {Object} [extraProps={}] - Additional context properties.
+   * @returns {any} Getter context.
+   */
+  _getOrCreateGetterContext (key, target, options, getRef, directDeps, signal, extraProps = {}) {
+    if (!this._getterContexts) {
+      this._getterContexts = new Map()
+    }
+
+    let context = this._getterContexts.get(key)
+    if (context) {
+      context.signal = signal
+      return context
+    }
+
+    const tracker = {
+      activeCollector: (p) => {
+        if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
+          const deps = this._getterDeps?.get(key) || directDeps
+          deps.add(p)
+          if (this._collectingDependencies) {
+            this._collectingDependencies.add(p)
+          }
+          const nested = this._getterDeps?.get(p)
+          if (nested) {
+            for (const subDep of nested) {
+              deps.add(subDep)
+              if (this._collectingDependencies) {
+                this._collectingDependencies.add(subDep)
+              }
+            }
+          }
+        }
+      }
+    }
+    const roState = this._getTrackedReadOnlyState(key, tracker)
+    context = this._wrapGetterContext({
+      state: roState,
+      route: _getClientRoute(),
+      root: this,
+      refs: getRef,
+      slots: this._getSlotsHelper(),
+      isServer: false,
+      ...extraProps,
+      signal
+    })
+    this._getterContexts.set(key, context)
+    return context
+  }
+
+  /**
    * Creates the computed signal backing a synchronous getter.
    *
    * @param {string} key - Getter key.
@@ -1512,45 +1570,15 @@ export class CoraliteElement extends BaseElement {
       directDeps.clear()
 
       try {
-        if (!this._getterContexts) {
-          this._getterContexts = new Map()
-        }
-
-        let context = this._getterContexts.get(key)
-        if (!context) {
-          const tracker = {
-            activeCollector: (p) => {
-              if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
-                const deps = this._getterDeps?.get(key) || directDeps
-                deps.add(p)
-                if (this._collectingDependencies) {
-                  this._collectingDependencies.add(p)
-                }
-                const nested = this._getterDeps?.get(p)
-                if (nested) {
-                  for (const subDep of nested) {
-                    deps.add(subDep)
-                    if (this._collectingDependencies) {
-                      this._collectingDependencies.add(subDep)
-                    }
-                  }
-                }
-              }
-            }
-          }
-          const roState = this._getTrackedReadOnlyState(key, tracker)
-          context = this._wrapGetterContext({
-            state: roState,
-            route: _getClientRoute(),
-            root: this,
-            refs: getRef,
-            slots: this._getSlotsHelper(),
-            isServer: false,
-            signal: this._getterAbortControllers[key]?.signal || this._abortController?.signal,
-            store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined
-          })
-          this._getterContexts.set(key, context)
-        }
+        const context = this._getOrCreateGetterContext(
+          key,
+          target,
+          options,
+          getRef,
+          directDeps,
+          this._getterAbortControllers[key]?.signal || this._abortController?.signal,
+          { store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined }
+        )
 
         context.signal = this._getterAbortControllers[key].signal
         return getter(context)
@@ -1963,46 +1991,7 @@ export class CoraliteElement extends BaseElement {
     const parentCollector = this._collectingDependencies
     this._collectingDependencies = directDeps
 
-    if (!this._getterContexts) {
-      this._getterContexts = new Map()
-    }
-
-    let context = this._getterContexts.get(key)
-    if (!context) {
-      const tracker = {
-        activeCollector: (p) => {
-          if (typeof p === 'string' && (p in target || (options.getters && p in options.getters))) {
-            const deps = this._getterDeps?.get(key) || directDeps
-            deps.add(p)
-            if (this._collectingDependencies) {
-              this._collectingDependencies.add(p)
-            }
-            const nested = this._getterDeps?.get(p)
-            if (nested) {
-              for (const subDep of nested) {
-                deps.add(subDep)
-                if (this._collectingDependencies) {
-                  this._collectingDependencies.add(subDep)
-                }
-              }
-            }
-          }
-        }
-      }
-      const roState = this._getTrackedReadOnlyState(key, tracker)
-      context = this._wrapGetterContext({
-        state: roState,
-        route: _getClientRoute(),
-        root: this,
-        refs: getRef,
-        slots: this._getSlotsHelper(),
-        isServer: false,
-        signal: combinedSignal
-      })
-      this._getterContexts.set(key, context)
-    } else {
-      context.signal = combinedSignal
-    }
+    const context = this._getOrCreateGetterContext(key, target, options, getRef, directDeps, combinedSignal)
 
     entry.status = 'in_flight'
 
