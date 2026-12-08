@@ -445,6 +445,7 @@ export const routerPlugin = definePlugin({
 
           let newData = null
           let newRoute = null
+          let newPageConfig = null
           const hydrationMatch = doc.querySelector('script[data-coralite-hydration]')
           if (hydrationMatch) {
             try {
@@ -456,7 +457,7 @@ export const routerPlugin = definePlugin({
             const scripts = doc.querySelectorAll('script')
             for (let i = 0; i < scripts.length; i++) {
               const text = scripts[i].textContent || ''
-              if (text.includes('coralite.state.hydration')) {
+              if (text.includes('coralite.state.hydration') || text.includes('coralite.config.page')) {
                 const match = text.match(/coralite\.state\.hydration\s*=\s*Object\.assign\(\s*\{\}\s*,\s*coralite\.state\.hydration\s*\|\|\s*\{\}\s*,\s*([\s\S]*?)\n\s*\);/)
                 if (match && match[1]) {
                   try {
@@ -473,7 +474,15 @@ export const routerPlugin = definePlugin({
                     // ignore malformed route JSON
                   }
                 }
-                if (newData) {
+                const pageMatch = text.match(/coralite\.config\.page\s*=\s*Object\.assign\(\s*\{\}\s*,\s*coralite\.config\.page\s*\|\|\s*\{\}\s*,\s*([\s\S]*?)\n\s*\);/)
+                if (pageMatch && pageMatch[1]) {
+                  try {
+                    newPageConfig = JSON.parse(pageMatch[1])
+                  } catch {
+                    // ignore malformed page config JSON
+                  }
+                }
+                if (newData && newPageConfig) {
                   break
                 }
               }
@@ -485,6 +494,10 @@ export const routerPlugin = definePlugin({
           if (newRoute && runtime.state) {
             runtime.state.route = newRoute
           }
+          // Replace, never merge: stale page-state keys from the previous page must not
+          // leak into the new one. External runtimes carry no inline page config, so
+          // page-level state is cleared there instead of staying stale.
+          runtime.config.page = newPageConfig
 
           const outlet = document.querySelector(outletSelector)
           if (!outlet) {

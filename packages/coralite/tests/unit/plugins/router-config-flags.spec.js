@@ -74,6 +74,7 @@ describe('Router config flags: autoWrap and outletOnly', () => {
     }
 
     mockRuntime = {
+      config: {},
       hydrationStore: {
         replaced: null,
         replace (data) {

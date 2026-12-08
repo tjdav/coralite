@@ -42,6 +42,7 @@ describe('Router Plugin ViewTransitions Config Unit Tests', () => {
     }
 
     mockRuntime = {
+      config: {},
       hydrationStore: {
         replace () {
         }

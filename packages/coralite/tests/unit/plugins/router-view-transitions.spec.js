@@ -46,6 +46,7 @@ describe('Router Plugin View Transitions Unit Tests', () => {
     }
 
     mockRuntime = {
+      config: {},
       state: {
         replaced: null,
         replaceHydration (data) {
