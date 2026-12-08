@@ -92,6 +92,7 @@ export async function buildCommand (config, options, logger = null) {
     projectRoot,
     cacheDir: join(projectRoot, '.coralite', 'build'),
     mode: 'production',
+    compilerOptimizations: config.compilerOptimizations,
     onError: ({ level, message, error }) => {
       if (level === 'ERR') {
         internalLogger.error(message, error)
