@@ -225,6 +225,7 @@
  * @property {boolean} [incremental] - Enable or disable incremental build change detection.
  * @property {string} [incrementalSource] - Source of the incremental option.
  * @property {string[]} [assets] - Static assets mapping passed via CLI.
+ * @property {string} [workers] - Worker thread count or "auto" passed via CLI.
  */
 
 /**

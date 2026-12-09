@@ -149,7 +149,7 @@ export async function buildCommand (config, options, logger = null) {
       }
     }
 
-    const workerCount = resolveWorkerCount(config.build?.workers)
+    const workerCount = resolveWorkerCount(options.workers ?? config.build?.workers)
 
     if (workerCount > 1) {
       if (componentSpinner) {
