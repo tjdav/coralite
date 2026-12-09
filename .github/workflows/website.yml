@@ -46,6 +46,14 @@ jobs:
       - name: Redirect audit, sitemap audit and visual tests
         run: pnpm website:test
 
+      - name: Lighthouse performance report (pull requests)
+        if: github.event_name == 'pull_request'
+        run: pnpm website:perf
+
+      - name: Lighthouse performance budget (main)
+        if: github.event_name == 'push'
+        run: pnpm website:perf:assert
+
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v6

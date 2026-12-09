@@ -55,6 +55,7 @@ pnpm bench:external --compare    # compare Coralite against competitor framework
 pnpm bench:external jfb --compare --full --save # full comparative JFB run saved to results
 pnpm bench:external jfb --frameworks keyed/vue keyed/solid # custom framework selection
 pnpm bench:external --clean      # wipe .bench-cache/ and re-clone
+pnpm bench:external lumeland --repeat 3  # median of N harness invocations (default 3)
 pnpm bench:external --save       # write results to benchmarks/results/external/
 ```
 
@@ -73,7 +74,7 @@ pnpm bench:external --save       # write results to benchmarks/results/external/
 
 ### jsbenchmarks submission status
 
-`jsbenchmarks` is not registered as an external adapter in `benchmarks/external/runner.js`. A submission-ready copy exists at `benchmarks/jsbenchmarks/coralite/` for manual testing or submission to `jsbenchmarks.com`.
+`jsbenchmarks` runs as a submission-only adapter: `pnpm bench:external jsbenchmarks` validates the local submission copy at `benchmarks/jsbenchmarks/coralite/` and prints submission instructions. It does not run an external harness (jsbenchmarks.com has no local runner).
 
 ## Coverage matrix
 

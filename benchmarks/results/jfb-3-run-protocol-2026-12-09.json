@@ -1,0 +1,70 @@
+{
+  "taskId": "fe-jfb-3-run-protocol",
+  "runAt": "2026-12-09",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "protocol": "Three consecutive full JFB runs (keyed/coralite, keyed/coralite-opt, keyed/vanillajs) on one machine; per-benchmark median-of-medians.",
+  "runs": [
+    "jfb-2026-12-09-run1.json",
+    "jfb-2026-12-09-run2.json",
+    "jfb-2026-12-09-run3.json"
+  ],
+  "scriptMedianOfMediansMs": {
+    "01_run1k": {
+      "coralite": 5.5,
+      "vanillajs": 4.1
+    },
+    "02_replace1k": {
+      "coralite": 14.2,
+      "vanillajs": 11.5
+    },
+    "03_update10th1k_x16": {
+      "coralite": 2.3,
+      "vanillajs": 1.4
+    },
+    "04_select1k": {
+      "coralite": 0.3,
+      "vanillajs": 0.7
+    },
+    "05_swap1k": {
+      "coralite": 0.9,
+      "vanillajs": 0.6
+    },
+    "07_create10k": {
+      "coralite": 58.4,
+      "vanillajs": 41.9
+    },
+    "08_create1k-after1k_x2": {
+      "coralite": 5.8,
+      "vanillajs": 4.3
+    },
+    "09_clear1k_x8": {
+      "coralite": 34.8,
+      "vanillajs": 31.7
+    }
+  },
+  "scriptGeoMeanMs": {
+    "coralite": 5.24,
+    "vanillajs": 4.47
+  },
+  "totalGeoMeanMs": {
+    "coralite": 67.81,
+    "vanillajs": 64.14
+  },
+  "readyMemoryMb": {
+    "coralite": 1.403,
+    "coraliteOpt": 1.4,
+    "vanillajs": 1.039
+  },
+  "gate": {
+    "scriptGeoMeanAtMost407": false,
+    "create10kAtMost50ms": false,
+    "update10thAtMost1p5ms": false,
+    "memoryAtMost12Mb": false
+  },
+  "verdict": "The Phase 1 targets are not met in absolute terms on this machine: coralite script geo-mean 5.24ms vs the 4.07ms target, create10k 58.4ms vs 50ms, update 2.3ms vs 1.5ms, memory 1.403MB vs 1.2MB. The machine is slower than the 2026-11-30 artifact (vanilla itself is 4.47ms vs 4.07ms), so the portable comparison is relative: coralite is 1.17x vanilla on script and 1.06x on total, ahead of svelte, lit and react. Memory is reproducible at 1.403MB across runs. The branch does not regress these numbers; it adds measurement and correctness fixes, so the targets remain open work."
+}

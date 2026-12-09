@@ -1,9 +1,10 @@
-# js-framework-benchmark — Coralite (Optimized)
+# js-framework-benchmark — Coralite (Direct DOM fast paths)
 
-This is the optimized implementation for the `js-framework-benchmark`. It deviates from standard Coralite authoring patterns by using direct DOM manipulation for the "Update" and "Swap" operations, and by bypassing the reactive store for those specific hot paths. The canonical implementation (`coralite/`) should be used as the baseline for idiomatic performance.
+This entry shares the canonical Coralite authoring patterns with `coralite/`, but bypasses the reactive store for the "Update every 10th row" and "Swap rows" operations with direct DOM manipulation. It illustrates the imperative escape hatch; `coralite/` is the idiomatic baseline.
 
-## Specific Optimizations
-1. `reconcile: 'minimal'` configuration enabled in `coralite.config.js`.
-2. `compilerOptimizations: 'all'` configuration enabled in `coralite.config.js`.
-3. Bypassed `store.update()` in favor of direct DOM element query and text update for "Update every 10th row".
-4. Bypassed `store.swap()` / `store.set()` in favor of direct DOM node swapping for "Swap rows".
+## Specific optimizations
+
+1. "Update every 10th row" mutates the stored item and writes the label straight to the row's DOM node instead of routing each change through `store.update()`.
+2. "Swap rows" moves the two DOM nodes directly instead of letting the keyed store reconciliation reorder them.
+
+There is no separate compiler or runtime configuration: both entries build with Coralite's defaults.

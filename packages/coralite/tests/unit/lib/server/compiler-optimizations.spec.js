@@ -2,7 +2,11 @@
 import '../../setup.js'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { ScriptManager } from '../../../../lib/server/script-manager.js'
+import { createCoralite } from '../../../../lib/server/create.js'
 import { defineConfig } from '../../../../lib/server/config.js'
 import { createCoraliteClass } from '../../../../lib/client/element.js'
 
@@ -203,5 +207,31 @@ describe('compilerOptimizations and reconcile Flag Combination Audit Matrix', ()
     assert.strictEqual(code.includes('compilerOptimizations: "none"'), true)
     assert.strictEqual(code.includes('_updaters: null'), true)
     assert.strictEqual(code.includes('_bindingTree: null'), true)
+  })
+
+  it('propagates compilerOptimizations from config into the build pipeline options', async () => {
+    const tmpDir = await mkdtemp(path.join(tmpdir(), 'coralite-compiler-opt-'))
+    const pagesDir = path.join(tmpDir, 'pages')
+    const componentsDir = path.join(tmpDir, 'components')
+    await mkdir(pagesDir, { recursive: true })
+    await mkdir(componentsDir, { recursive: true })
+    await writeFile(path.join(pagesDir, 'index.html'), '<!DOCTYPE html><html><body></body></html>', 'utf8')
+
+    const app = await createCoralite({
+      pages: pagesDir,
+      components: componentsDir,
+      compilerOptimizations: 'none',
+      reconcile: 'minimal'
+    })
+
+    assert.strictEqual(app.options.compilerOptimizations, 'none', 'compilerOptimizations reaches the build pipeline')
+    assert.strictEqual(app.options.listStrategy, 'minimal', 'listStrategy reaches the build pipeline')
+    assert.strictEqual(app.options.reconcile, 'minimal', 'reconcile reaches the build pipeline')
+
+    await app.clearCache(true)
+    await rm(tmpDir, {
+      recursive: true,
+      force: true
+    })
   })
 })

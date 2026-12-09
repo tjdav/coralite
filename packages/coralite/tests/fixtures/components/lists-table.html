@@ -45,11 +45,11 @@
       const store = createStore({ initial: items })
 
       const handle = bind({
-        container: refs.container,
+        container: refs('container'),
         store,
         key: (item) => item.id,
         columns,
-        create: (item, { columns }) => {
+        create: (item) => {
           const row = document.createElement('div')
           row.className = 'table-row lists-row'
           for (const col of columns) {

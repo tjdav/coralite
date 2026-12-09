@@ -3,6 +3,7 @@
  */
 
 import path from 'node:path'
+import os from 'node:os'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import { spawn, spawnSync, execSync } from 'node:child_process'
@@ -113,6 +114,40 @@ function getSelectedFrameworks () {
   }
 
   return frameworks
+}
+
+/**
+ * Reduces a benchmark value to a single number.
+ * Aggregated results store arrays of samples; raw result files store the
+ * statistics object written by the harness.
+ * @param {number[]|number|{ median?: number }|undefined} value Raw value
+ * @returns {number|undefined} Median when available
+ */
+function medianOf (value) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return undefined
+    }
+    const sorted = [...value].sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  }
+  if (typeof value === 'number') {
+    return value
+  }
+  if (value && typeof value.median === 'number') {
+    return value.median
+  }
+  return undefined
+}
+
+/**
+ * Formats a median for the summary table.
+ * @param {number|undefined} value Median
+ * @returns {string} Display value
+ */
+function formatMedian (value) {
+  return value === undefined ? 'N/A' : `${value} ms`
 }
 
 const adapter = {
@@ -283,7 +318,7 @@ const adapter = {
       if (benchArgIdx !== -1 && process.argv[benchArgIdx + 1]) {
         runnerArgs.push('--benchmark', ...process.argv.slice(benchArgIdx + 1).filter(a => !a.startsWith('--')))
       } else {
-        runnerArgs.push('--benchmark', '01_', '02_', '03_', '04_', '05_', '07_', '08_', '09_', '21_')
+        runnerArgs.push('--benchmark', '01_', '02_', '03_', '04_', '05_', '07_', '08_', '09_', '21_', '40_')
       }
 
       runCmd(
@@ -318,6 +353,12 @@ const adapter = {
       return {
         adapter: 'jfb',
         timestamp: new Date().toISOString(),
+        machine: {
+          cpu: os.cpus()[0]?.model || null,
+          cores: os.cpus().length || null,
+          os: `${os.type()} ${os.release()}`,
+          nodeVersion: process.version
+        },
         frameworks: targetFrameworks,
         results: rawResults
       }
@@ -353,26 +394,34 @@ const adapter = {
       log('jfb', `Benchmark: ${benchId}`)
 
       const coraliteEntry = entries.find(e => e.framework.includes('coralite-v') || e.framework === 'coralite-keyed')
-      const coraliteTotal = coraliteEntry?.values?.total?.median || 0
+      const coraliteValue = coraliteEntry
+        ? medianOf(coraliteEntry.values?.total) ?? medianOf(coraliteEntry.values?.DEFAULT)
+        : undefined
 
       const rows = entries.map(e => {
-        const total = e.values?.total?.median !== undefined ? `${e.values.total.median} ms` : 'N/A'
-        const script = e.values?.script?.median !== undefined ? `${e.values.script.median} ms` : 'N/A'
-        const paint = e.values?.paint?.median !== undefined ? `${e.values.paint.median} ms` : 'N/A'
+        const total = medianOf(e.values?.total)
+        const script = medianOf(e.values?.script)
+        const paint = medianOf(e.values?.paint)
+        const single = medianOf(e.values?.DEFAULT)
 
+        const comparable = total ?? single
         let vsCoralite = '-'
-        if (coraliteTotal > 0 && e.values?.total?.median) {
-          const ratio = (e.values.total.median / coraliteTotal).toFixed(2)
+        if (coraliteValue !== undefined && comparable !== undefined) {
+          const ratio = (comparable / coraliteValue).toFixed(2)
           vsCoralite = e === coraliteEntry ? '1.00x (baseline)' : `${ratio}x`
         }
 
-        return {
+        const row = {
           Framework: e.framework,
-          'Total (median)': total,
-          'Script (median)': script,
-          'Paint (median)': paint,
+          'Total (median)': formatMedian(total),
+          'Script (median)': formatMedian(script),
+          'Paint (median)': formatMedian(paint),
           'vs Coralite': vsCoralite
         }
+        if (single !== undefined) {
+          row['Value (median)'] = `${single}`
+        }
+        return row
       })
 
       console.table(rows)
