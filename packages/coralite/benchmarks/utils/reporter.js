@@ -64,6 +64,7 @@ const HEADER_LABELS = {
   spreadMs: 'Spread (ms)',
   iterations: 'Iterations',
   heapCapMb: 'Heap Cap (MB)',
+  concurrency: 'Concurrency',
   runs: 'Runs',
   oomRuns: 'OOM Runs',
   peakRssMb: 'Peak RSS (MB)',

@@ -1,0 +1,31 @@
+{
+  "taskId": "build-memory-250k-retry",
+  "phase": "after",
+  "commit": "0abd2c82",
+  "source": {
+    "suiteHash": "a1aec6b3b2c8",
+    "dirty": true,
+    "dirtyEntries": 12
+  },
+  "runAt": "2026-12-09T17:18:44.810Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "build-memory": {
+      "rows250000": {
+        "rows": 250000,
+        "heapCapMb": 4096,
+        "concurrency": "default",
+        "runs": 1,
+        "oomRuns": 1,
+        "oomConfirmed": false,
+        "exitCode": 1,
+        "stderrTail": "RangeError: Maximum call stack size exceeded\n    at Object.build (file:///home/thomas/Projects/coralite/packages/coralite/lib/server/renderer.js:4011:21)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///home/thomas/Projects/coralite/packages/coralite/benchmarks/suites/11-build-memory/child.js:78:1\n\nNode.js v24.16.0"
+      }
+    }
+  }
+}

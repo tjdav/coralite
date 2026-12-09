@@ -3703,7 +3703,9 @@ export function createRenderer ({
       const filtered = queue.filter(item => targetPathnames.has(item.path.pathname))
 
       queue.length = 0
-      queue.push(...filtered)
+      for (const item of filtered) {
+        queue.push(item)
+      }
     }
 
     const queueSet = new Set(queue)
@@ -4008,7 +4010,9 @@ export function createRenderer ({
           }
         })
         pathTasks.sort((a, b) => a.concretePath.localeCompare(b.concretePath))
-        renderTasks.push(...pathTasks)
+        for (const task of pathTasks) {
+          renderTasks.push(task)
+        }
       } else {
         const pagesRoot = normalizedOptions.path.pages
         const staticPattern = pageObj?.routePattern || pageObj?.url?.pathname || '/'

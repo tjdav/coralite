@@ -13,7 +13,7 @@ Fast local checks (~30–60s) for regressions during development. Runs the survi
 - **`07-build-performance`** — cold, warm and one-record-change production builds of a synthetic `paths()` site, including `server()` call counts and manifest size. Explicit `--suite=build-performance` only; it is not part of `all`.
 - **`08-manifest-store`** — load/save cost of legacy pretty-printed, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 - **`09-locale-chunks`** — warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
-- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a 4 GB heap cap, so exceeding it is recorded as an OOM result instead of crashing the runner. Explicit suite only:
+- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>` and optionally `--concurrency=<n>`; explicit suite only.
 
 Run only the payload suite:
 
@@ -105,11 +105,18 @@ The following directories contain submission-ready copies for external benchmark
 
 See each copy's `README.md` (if present) or the adapter's `submissionInstructions` for the full submission flow.
 
-Recorded build-memory results (2026-12-08, 24-core AMD Ryzen 9 5900X, 4 GB heap cap):
+Recorded build-memory results (2026-12-08/09, 24-core AMD Ryzen 9 5900X):
 
-| pages | peak RSS | peak heap | heap after GC | wall | result |
-|---:|---:|---:|---:|---:|---|
-| 100,000 | 944.8 MB | 712.8 MB | 23.9 MB | 25.6 s | completed |
-| 250,000 | - | - | - | - | **OOM at 4 GB cap** |
+| pages | heap cap | peak RSS | peak heap | heap after GC | wall | result |
+|---:|---:|---:|---:|---:|---:|---|
+| 100,000 | 4096 MB | 944.8 MB | 712.8 MB | 23.9 MB | 25.6 s | completed |
+| 100,000 | 1024 MB | 530.0 MB | 309.0 MB | 23.3 MB | 22.8 s | completed |
+| 100,000 (concurrency 2) | 4096 MB | 934.0 MB | 694.9 MB | 23.8 MB | 25.4 s | completed |
+| 250,000 | 4096 MB | 1902.4 MB | 1555.0 MB | 34.8 MB | 56.5 s | completed |
+| 250,000 | 2048 MB | 1510.1 MB | 1181.2 MB | 34.2 MB | 54.5 s | completed |
 
-The 250,000-page build does not fit in a 4 GB heap today. The 100,000-page peak is dominated by garbage that V8 has not collected yet: only 23.9 MB survives a GC, so both the accumulation (leak-like caches) and the transient working set contribute to the peak.
+Notes:
+
+- The 250,000-page build first failed with `RangeError: Maximum call stack size exceeded` because all page render tasks were spread into an array; that is fixed and the build now completes.
+- Peak memory is dominated by not-yet-collected garbage: only ~24-35 MB survives a GC at 100K-250K pages. Tightening the heap cap lowers the peak without slowing the build, so the cap is the main lever.
+- Lowering page concurrency from the default to 2 did not lower the peak.

@@ -43,7 +43,9 @@ function parseArgs () {
     frameworks: null,
     store: 'all',
     mode: 'all',
-    variant: 'current'
+    variant: 'current',
+    concurrency: undefined,
+    heapCap: undefined
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -60,6 +62,14 @@ function parseArgs () {
       flags.mode = arg.split('=')[1]
     } else if (arg.startsWith('--variant=')) {
       flags.variant = arg.split('=')[1]
+    } else if (arg.startsWith('--concurrency=')) {
+      flags.concurrency = parseInt(arg.split('=')[1], 10) || undefined
+    } else if (arg === '--concurrency' && i + 1 < args.length) {
+      flags.concurrency = parseInt(args[++i], 10) || undefined
+    } else if (arg.startsWith('--heap-cap=')) {
+      flags.heapCap = parseInt(arg.split('=')[1], 10) || undefined
+    } else if (arg === '--heap-cap' && i + 1 < args.length) {
+      flags.heapCap = parseInt(args[++i], 10) || undefined
     } else if (arg.startsWith('--frameworks=')) {
       flags.frameworks = arg.split('=')[1].split(',').map(s => s.trim()).filter(Boolean)
     } else if (arg === '--frameworks' && i + 1 < args.length) {
@@ -113,6 +123,9 @@ Options:
   --store=<name>      Manifest store strategy for the manifest-store suite (legacy, compact, sharded, all)
   --mode=<name>       Strategy for the locale-chunks suite (plain, locales, all)
   --variant=<name>    Fixture variant for build-performance (legacy, current)
+  --rows=<n>, -r      Number of dynamic records for build-performance and build-memory (default: 1000)
+  --concurrency=<n>   Page render concurrency for build-memory (default: framework default)
+  --heap-cap=<mb>     Heap cap for each build-memory child process (default: 4096)
   --task-id=<id>      Identifier for the result file (default: adhoc)
   --phase=<phase>     Phase of run: before, after, baseline (default: after)
   --save              Write results to benchmarks/results/<task-id>.json
@@ -316,8 +329,12 @@ function formatTaskResults (resultsData, taskId, phase, sourceFingerprint) {
       results['build-memory'][scenario] = {
         rows: metrics.rows,
         heapCapMb: metrics.heapCapMb,
+        concurrency: metrics.concurrency,
         runs: metrics.runs,
         oomRuns: metrics.oomRuns,
+        oomConfirmed: metrics.oomConfirmed,
+        exitCode: metrics.exitCode,
+        stderrTail: metrics.stderrTail,
         wallMs: metrics.wallMs,
         renderedPages: metrics.renderedPages,
         peakRssMb: metrics.peakRssMb,
@@ -431,7 +448,7 @@ async function main () {
   }
 
   if (selectedSuite === 'build-memory') {
-    const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows })
+    const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows, concurrency: flags.concurrency, heapCapMb: flags.heapCap })
     resultsData.suites['build-memory'] = buildMemoryResults
     triggerGC()
   }

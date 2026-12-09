@@ -14,6 +14,7 @@ import { performance } from 'node:perf_hooks'
 import { createCoralite } from '../../../lib/index.js'
 
 const fixtureRoot = process.argv[2]
+const concurrencyArg = process.argv[3] ? Number(process.argv[3]) : undefined
 const outputDir = path.join(fixtureRoot, 'dist')
 const cacheDir = path.join(fixtureRoot, '.coralite')
 const pagesDir = path.join(fixtureRoot, 'pages')
@@ -65,6 +66,7 @@ const app = await createCoralite({
   output: outputDir,
   projectRoot: fixtureRoot,
   cacheDir,
+  concurrency: concurrencyArg,
   mode: 'production',
   incremental: true
 })

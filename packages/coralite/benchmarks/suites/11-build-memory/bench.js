@@ -60,23 +60,29 @@ async function writeFixture (fixture, rows) {
  *
  * @param {Object} fixture - Fixture directories.
  * @param {number} heapCapMb - V8 old-space limit for the child.
+ * @param {number} [concurrency] - Page render concurrency for the child.
  * @returns {Object} Either parsed child metrics or an out-of-memory record.
  */
-function runChild (fixture, heapCapMb) {
+function runChild (fixture, heapCapMb, concurrency) {
   const args = [`--max-old-space-size=${heapCapMb}`, '--expose-gc', CHILD_PATH, fixture.root]
+  if (typeof concurrency === 'number') {
+    args.push(String(concurrency))
+  }
   const res = spawnSync(process.execPath, args, {
     encoding: 'utf8',
     env: { ...process.env }
   })
 
   if (res.status !== 0) {
-    const oom = /heap out of memory|Reached heap limit|Allocation failed/i.test(res.stderr || '')
+    const stderr = res.stderr || ''
+    const oom = /heap out of memory|Reached heap limit|Allocation failed/i.test(stderr)
     return {
       oom: true,
       oomConfirmed: oom,
       exitCode: res.status,
       signal: res.signal,
-      heapCapMb
+      heapCapMb,
+      stderrTail: stderr.trim().split('\n').slice(-6).join('\n')
     }
   }
 
@@ -97,10 +103,11 @@ function runChild (fixture, heapCapMb) {
  * @param {Object} options - Suite options.
  * @param {number} [options.rows] - Number of dynamic records to generate.
  * @param {number} [options.heapCapMb] - Heap cap for each child process.
+ * @param {number} [options.concurrency] - Page render concurrency for the child.
  * @param {number} [options.iterations] - Child runs per measurement.
  * @returns {Promise<Object>} Scenario metrics keyed by scenario name.
  */
-export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, iterations = 1 } = {}) {
+export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, concurrency, iterations = 1 } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'coralite-build-memory-'))
   const fixture = {
     root,
@@ -118,7 +125,7 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, ite
     for (let iteration = 0; iteration < iterations; iteration++) {
       await fs.rm(fixture.cacheDir, { recursive: true, force: true })
       await fs.rm(fixture.outputDir, { recursive: true, force: true })
-      samples.push(runChild(fixture, heapCapMb))
+      samples.push(runChild(fixture, heapCapMb, concurrency))
     }
 
     const successful = samples.filter(sample => !sample.oom)
@@ -126,6 +133,7 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, ite
     const scenario = {
       rows,
       heapCapMb,
+      concurrency: concurrency ?? 'default',
       runs: samples.length,
       oomRuns
     }
@@ -143,6 +151,16 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, ite
         manifestMB: +Math.max(...successful.map(sample => sample.manifestBytes / 1024 / 1024)).toFixed(1),
         externalMb: peak('externalMb'),
         arrayBuffersMb: peak('arrayBuffersMb')
+      })
+    }
+
+    if (oomRuns > 0) {
+      const failed = samples.find(sample => sample.oom)
+      Object.assign(scenario, {
+        oomConfirmed: Boolean(failed.oomConfirmed),
+        exitCode: failed.exitCode,
+        signal: failed.signal,
+        stderrTail: failed.stderrTail || ''
       })
     }
 
