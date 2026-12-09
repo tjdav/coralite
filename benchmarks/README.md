@@ -13,6 +13,7 @@ Fast local checks (~30–60s) for regressions during development. Runs the survi
 - **`07-build-performance`** — cold, warm and one-record-change production builds of a synthetic `paths()` site, including `server()` call counts and manifest size. Explicit `--suite=build-performance` only; it is not part of `all`.
 - **`08-manifest-store`** — load/save cost of legacy pretty-printed, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 - **`09-locale-chunks`** — warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
+- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a 4 GB heap cap, so exceeding it is recorded as an OOM result instead of crashing the runner. Explicit suite only:
 
 Run only the payload suite:
 
@@ -103,3 +104,12 @@ The following directories contain submission-ready copies for external benchmark
 - **`jsbenchmarks/coralite/`** — drop into `benchmarks/coralite/` for `jsbenchmarks.com`
 
 See each copy's `README.md` (if present) or the adapter's `submissionInstructions` for the full submission flow.
+
+Recorded build-memory results (2026-12-08, 24-core AMD Ryzen 9 5900X, 4 GB heap cap):
+
+| pages | peak RSS | peak heap | heap after GC | wall | result |
+|---:|---:|---:|---:|---:|---|
+| 100,000 | 944.8 MB | 712.8 MB | 23.9 MB | 25.6 s | completed |
+| 250,000 | - | - | - | - | **OOM at 4 GB cap** |
+
+The 250,000-page build does not fit in a 4 GB heap today. The 100,000-page peak is dominated by garbage that V8 has not collected yet: only 23.9 MB survives a GC, so both the accumulation (leak-like caches) and the transient working set contribute to the peak.

@@ -1,0 +1,36 @@
+{
+  "taskId": "build-memory-100k",
+  "phase": "after",
+  "commit": "c827a4de",
+  "source": {
+    "suiteHash": "a6ba55087579",
+    "dirty": true,
+    "dirtyEntries": 10
+  },
+  "runAt": "2026-12-09T16:34:55.380Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "build-memory": {
+      "rows100000": {
+        "rows": 100000,
+        "heapCapMb": 4096,
+        "runs": 1,
+        "oomRuns": 0,
+        "wallMs": 25648,
+        "renderedPages": 100001,
+        "peakRssMb": 944.8,
+        "peakHeapUsedMb": 712.8,
+        "afterBuildHeapMb": 418.8,
+        "afterGcHeapMb": 23.9,
+        "manifestMB": 20.5,
+        "externalMb": 27,
+        "arrayBuffersMb": 24.6
+      }
+    }
+  }
+}

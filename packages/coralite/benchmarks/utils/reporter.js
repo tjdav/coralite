@@ -62,7 +62,17 @@ const HEADER_LABELS = {
   editSpreadMs: 'Edit Spread (ms)',
   medianMs: 'Median (ms)',
   spreadMs: 'Spread (ms)',
-  iterations: 'Iterations'
+  iterations: 'Iterations',
+  heapCapMb: 'Heap Cap (MB)',
+  runs: 'Runs',
+  oomRuns: 'OOM Runs',
+  peakRssMb: 'Peak RSS (MB)',
+  peakHeapUsedMb: 'Peak Heap Used (MB)',
+  afterBuildHeapMb: 'Heap After Build (MB)',
+  afterGcHeapMb: 'Heap After GC (MB)',
+  manifestMB: 'Manifest (MB)',
+  externalMb: 'External (MB)',
+  arrayBuffersMb: 'ArrayBuffers (MB)'
 }
 
 /**
