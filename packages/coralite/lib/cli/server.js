@@ -857,6 +857,8 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         dev: currentConfig.dev,
         output: currentConfig.output,
         compilerOptimizations: currentConfig.compilerOptimizations,
+        reconcile: currentConfig.reconcile,
+        listStrategy: currentConfig.listStrategy,
         onError: ({ level, message, error }) => {
           if (level === 'ERR') {
             displayError(message, error)

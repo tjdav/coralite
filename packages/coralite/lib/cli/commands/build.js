@@ -93,6 +93,8 @@ export async function buildCommand (config, options, logger = null) {
     cacheDir: join(projectRoot, '.coralite', 'build'),
     mode: 'production',
     compilerOptimizations: config.compilerOptimizations,
+    reconcile: config.reconcile,
+    listStrategy: config.listStrategy,
     onError: ({ level, message, error }) => {
       if (level === 'ERR') {
         internalLogger.error(message, error)

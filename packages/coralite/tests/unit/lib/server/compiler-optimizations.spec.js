@@ -220,10 +220,13 @@ describe('compilerOptimizations and reconcile Flag Combination Audit Matrix', ()
     const app = await createCoralite({
       pages: pagesDir,
       components: componentsDir,
-      compilerOptimizations: 'none'
+      compilerOptimizations: 'none',
+      reconcile: 'minimal'
     })
 
     assert.strictEqual(app.options.compilerOptimizations, 'none', 'compilerOptimizations reaches the build pipeline')
+    assert.strictEqual(app.options.listStrategy, 'minimal', 'listStrategy reaches the build pipeline')
+    assert.strictEqual(app.options.reconcile, 'minimal', 'reconcile reaches the build pipeline')
 
     await app.clearCache(true)
     await rm(tmpDir, {
