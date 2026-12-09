@@ -604,4 +604,59 @@ describe('Isomorphic slots Helper Context ({ slots })', () => {
       console.warn = originalWarn
     }
   })
+
+  it('re-resolves every hydration marker after a single refresh', () => {
+    const options = {
+      componentId: 'test-multi-marker-refresh',
+      hydrationMap: {
+        version: 2,
+        texts: [],
+        attributes: [],
+        refs: [],
+        slots: [{
+          id: 's0',
+          name: 'default',
+          path: [0]
+        }, {
+          id: 's1',
+          name: 'named',
+          path: [1]
+        }],
+        requiredTokens: [],
+        tokenBindings: {}
+      }
+    }
+
+    const ElementClass = createCoraliteClass(options)
+    const testTag = 'test-multi-marker-refresh'
+    if (!customElements.get(testTag)) {
+      customElements.define(testTag, ElementClass)
+    }
+
+    const el = document.createElement(testTag)
+    el.setAttribute('data-cid', `${testTag}-0`)
+
+    const makeSlot = (bindId) => {
+      const slot = document.createElement('slot')
+      slot.setAttribute('data-coralite-bind', bindId)
+      slot.setAttribute('data-coralite-owner', `${testTag}-0`)
+      slot.setAttribute('data-coralite-bind-owner', `${testTag}-0`)
+      return slot
+    }
+
+    el.append(makeSlot('s0'), makeSlot('s1'))
+    document.body.appendChild(el)
+
+    assert.equal(el._getBindingMarkerMap().size, 2)
+
+    el.replaceChildren(makeSlot('s0'), makeSlot('s1'))
+    const freshSlots = [...el.childNodes]
+
+    el._cachedOwnSlots = null
+
+    const slots = el._getOwnSlots()
+    assert.equal(slots.length, 2)
+    assertSame(slots[0], freshSlots[0])
+    assertSame(slots[1], freshSlots[1])
+  })
 })
