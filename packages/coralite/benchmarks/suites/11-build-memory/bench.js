@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CHILD_PATH = path.join(__dirname, 'child.js')
+const RSS_BUDGET_MB = 2048
 
 /**
  * Writes the fixture files for a synthetic dynamic-route site.
@@ -53,6 +54,13 @@ async function writeFixture (fixture, rows) {
   await fs.mkdir(path.join(fixture.pagesDir, 'products'), { recursive: true })
   await fs.writeFile(path.join(fixture.pagesDir, 'products', '[id].html'), pageSource)
   await fs.writeFile(path.join(fixture.pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>')
+
+  await fs.writeFile(path.join(fixture.root, 'coralite.config.js'), `export default {
+  output: ${JSON.stringify(fixture.outputDir)},
+  components: ${JSON.stringify(fixture.componentsDir)},
+  pages: ${JSON.stringify(fixture.pagesDir)}
+}
+`)
 }
 
 /**
@@ -61,12 +69,19 @@ async function writeFixture (fixture, rows) {
  * @param {Object} fixture - Fixture directories.
  * @param {number} heapCapMb - V8 old-space limit for the child.
  * @param {number} [concurrency] - Page render concurrency for the child.
+ * @param {number} [workers] - Worker threads for the child build.
  * @returns {Object} Either parsed child metrics or an out-of-memory record.
  */
-function runChild (fixture, heapCapMb, concurrency) {
+function runChild (fixture, heapCapMb, concurrency, workers) {
   const args = [`--max-old-space-size=${heapCapMb}`, '--expose-gc', CHILD_PATH, fixture.root]
   if (typeof concurrency === 'number') {
     args.push(String(concurrency))
+  }
+  if (typeof workers === 'number') {
+    if (typeof concurrency !== 'number') {
+      args.push('')
+    }
+    args.push(String(workers))
   }
   const res = spawnSync(process.execPath, args, {
     encoding: 'utf8',
@@ -75,7 +90,7 @@ function runChild (fixture, heapCapMb, concurrency) {
 
   if (res.status !== 0) {
     const stderr = res.stderr || ''
-    const oom = /heap out of memory|Reached heap limit|Allocation failed/i.test(stderr)
+    const oom = /heap out of memory|Reached heap limit|Allocation failed|ERR_WORKER_OUT_OF_MEMORY|memory limit/i.test(stderr)
     return {
       oom: true,
       oomConfirmed: oom,
@@ -104,10 +119,11 @@ function runChild (fixture, heapCapMb, concurrency) {
  * @param {number} [options.rows] - Number of dynamic records to generate.
  * @param {number} [options.heapCapMb] - Heap cap for each child process.
  * @param {number} [options.concurrency] - Page render concurrency for the child.
+ * @param {number} [options.workers] - Worker threads for the child build.
  * @param {number} [options.iterations] - Child runs per measurement.
  * @returns {Promise<Object>} Scenario metrics keyed by scenario name.
  */
-export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, concurrency, iterations = 1 } = {}) {
+export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, concurrency, workers, iterations = 1 } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'coralite-build-memory-'))
   const fixture = {
     root,
@@ -125,7 +141,7 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, con
     for (let iteration = 0; iteration < iterations; iteration++) {
       await fs.rm(fixture.cacheDir, { recursive: true, force: true })
       await fs.rm(fixture.outputDir, { recursive: true, force: true })
-      samples.push(runChild(fixture, heapCapMb, concurrency))
+      samples.push(runChild(fixture, heapCapMb, concurrency, workers))
     }
 
     const successful = samples.filter(sample => !sample.oom)
@@ -134,24 +150,35 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, con
       rows,
       heapCapMb,
       concurrency: concurrency ?? 'default',
+      workers: workers ?? 1,
       runs: samples.length,
       oomRuns
     }
 
     if (successful.length > 0) {
       const peak = key => +Math.max(...successful.map(sample => sample.peak[key])).toFixed(1)
+      const peakRssMb = peak('rssMb')
 
       Object.assign(scenario, {
         wallMs: Math.round(successful.reduce((sum, sample) => sum + sample.wallMs, 0) / successful.length),
         renderedPages: Math.round(successful.reduce((sum, sample) => sum + sample.renderedPages, 0) / successful.length),
-        peakRssMb: peak('rssMb'),
+        peakRssMb,
         peakHeapUsedMb: peak('heapUsedMb'),
         afterBuildHeapMb: +Math.max(...successful.map(sample => sample.afterBuild.heapUsedMb)).toFixed(1),
+        afterBuildRssMb: +Math.max(...successful.map(sample => sample.afterBuild.rssMb)).toFixed(1),
         afterGcHeapMb: +Math.max(...successful.map(sample => sample.afterGc.heapUsedMb)).toFixed(1),
+        afterGcRssMb: +Math.max(...successful.map(sample => sample.afterGc.rssMb)).toFixed(1),
         manifestMB: +Math.max(...successful.map(sample => sample.manifestBytes / 1024 / 1024)).toFixed(1),
         externalMb: peak('externalMb'),
         arrayBuffersMb: peak('arrayBuffersMb')
       })
+
+      if (workers > 1) {
+        Object.assign(scenario, {
+          rssBudgetMb: RSS_BUDGET_MB,
+          withinRssBudget: peakRssMb <= RSS_BUDGET_MB
+        })
+      }
     }
 
     if (oomRuns > 0) {
@@ -164,7 +191,7 @@ export async function runBuildMemorySuite ({ rows = 10000, heapCapMb = 4096, con
       })
     }
 
-    return { [`rows${rows}`]: scenario }
+    return { [`rows${rows}${workers > 1 ? `w${workers}` : ''}`]: scenario }
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }

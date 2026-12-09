@@ -1,0 +1,42 @@
+{
+  "taskId": "workers-4-250k",
+  "phase": "after",
+  "commit": "9c434c2d",
+  "source": {
+    "suiteHash": "525044b7d35e",
+    "dirty": true,
+    "dirtyEntries": 23
+  },
+  "runAt": "2026-12-09T19:52:47.761Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "build-memory": {
+      "rows250000w4": {
+        "rows": 250000,
+        "heapCapMb": 2048,
+        "concurrency": "default",
+        "workers": 4,
+        "runs": 1,
+        "oomRuns": 0,
+        "wallMs": 20507,
+        "renderedPages": 250001,
+        "peakRssMb": 3381,
+        "rssBudgetMb": 2048,
+        "withinRssBudget": false,
+        "peakHeapUsedMb": 253.6,
+        "afterBuildHeapMb": 253.6,
+        "afterBuildRssMb": 3285,
+        "afterGcHeapMb": 56,
+        "afterGcRssMb": 3164.6,
+        "manifestMB": 51.4,
+        "externalMb": 54.9,
+        "arrayBuffersMb": 52.5
+      }
+    }
+  }
+}

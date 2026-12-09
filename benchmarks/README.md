@@ -13,7 +13,7 @@ Fast local checks (~30–60s) for regressions during development. Runs the survi
 - **`07-build-performance`** — cold, warm and one-record-change production builds of a synthetic `paths()` site, including `server()` call counts and manifest size. Explicit `--suite=build-performance` only; it is not part of `all`.
 - **`08-manifest-store`** — load/save cost of legacy pretty-printed, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 - **`09-locale-chunks`** — warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
-- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>` and optionally `--concurrency=<n>`; explicit suite only.
+- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>`, optionally `--concurrency=<n>`, and `--workers=<n>` to measure the worker pool (worker scenarios record `rssBudgetMb` and `withinRssBudget` against a 2048 MB process RSS budget); explicit suite only.
 
 Run only the payload suite:
 

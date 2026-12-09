@@ -15,6 +15,7 @@ import { createCoralite } from '../../../lib/index.js'
 
 const fixtureRoot = process.argv[2]
 const concurrencyArg = process.argv[3] ? Number(process.argv[3]) : undefined
+const workersArg = process.argv[4] ? Number(process.argv[4]) : 1
 const outputDir = path.join(fixtureRoot, 'dist')
 const cacheDir = path.join(fixtureRoot, '.coralite')
 const pagesDir = path.join(fixtureRoot, 'pages')
@@ -75,20 +76,36 @@ let renderedPages = 0
 let skippedPages = 0
 
 const started = performance.now()
-await app.build(null, {}, async (result) => {
-  if (result.status === 'skipped') {
-    skippedPages++
-    return
-  }
-  if (result.status === 'failed' || typeof result.content !== 'string') {
-    return
-  }
-  const relativeDir = path.relative(pagesDir, result.path.dirname)
-  const outDir = path.join(outputDir, relativeDir)
-  await fs.mkdir(outDir, { recursive: true })
-  await fs.writeFile(path.join(outDir, result.path.filename), result.content)
-  renderedPages++
-})
+if (workersArg > 1) {
+  const { runParallelBuild } = await import('../../../lib/cli/commands/build-workers.js')
+  const parallel = await runParallelBuild({
+    app,
+    config: {
+      output: outputDir,
+      pages: pagesDir,
+      components: path.join(fixtureRoot, 'components'),
+      build: {}
+    },
+    projectRoot: fixtureRoot,
+    workerCount: workersArg
+  })
+  renderedPages = parallel.validFiles.filter(file => file.endsWith('.html')).length
+} else {
+  await app.build(null, {}, async (result) => {
+    if (result.status === 'skipped') {
+      skippedPages++
+      return
+    }
+    if (result.status === 'failed' || typeof result.content !== 'string') {
+      return
+    }
+    const relativeDir = path.relative(pagesDir, result.path.dirname)
+    const outDir = path.join(outputDir, relativeDir)
+    await fs.mkdir(outDir, { recursive: true })
+    await fs.writeFile(path.join(outDir, result.path.filename), result.content)
+    renderedPages++
+  })
+}
 const wallMs = performance.now() - started
 
 sample()
