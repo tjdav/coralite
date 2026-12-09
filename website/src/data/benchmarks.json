@@ -1,5 +1,5 @@
 {
-  "memory": "0.91 MB",
-  "script": "~9 ms",
-  "swap": "55 ms"
+  "memory": "1.40 MB",
+  "script": "~2.3 ms",
+  "swap": "47.7 ms"
 }
