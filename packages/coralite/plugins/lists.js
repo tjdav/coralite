@@ -831,7 +831,7 @@ export const listsPlugin = definePlugin({
       function groupItems (items = [], groupBy = null) {
         if (typeof groupBy !== 'function' || !Array.isArray(items) || items.length === 0) {
           return {
-            flatItems: Array.isArray(items) ? items : [],
+            flatItems: Array.isArray(items) ? [...items] : [],
             groups: []
           }
         }
