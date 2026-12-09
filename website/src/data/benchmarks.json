@@ -1,5 +1,60 @@
 {
-  "memory": "1.40 MB",
-  "script": "~2.3 ms",
-  "swap": "47.7 ms"
+  "run": {
+    "date": "2026-12-09",
+    "artifact": "benchmarks/results/external/jfb-2026-12-09-compare.json",
+    "machine": "AMD Ryzen 9 5900X 12-Core Processor",
+    "baseline": "vanilla",
+    "scriptIndex": "Geometric mean of the eight interaction benchmarks (01-09 excluding 21), medians per benchmark."
+  },
+  "frameworks": [
+    {
+      "id": "coralite",
+      "name": "Coralite",
+      "harnessName": "coralite-v1.0.0-keyed",
+      "scriptMs": 4.63,
+      "totalMs": 70.3,
+      "memoryMb": 1.383
+    },
+    {
+      "id": "vanilla",
+      "name": "Vanilla JS",
+      "harnessName": "vanillajs-keyed",
+      "scriptMs": 4.68,
+      "totalMs": 66.5,
+      "memoryMb": 1.042
+    },
+    {
+      "id": "svelte",
+      "name": "Svelte",
+      "harnessName": "svelte-v5.42.1-keyed",
+      "scriptMs": 10.48,
+      "totalMs": 73.4,
+      "memoryMb": 1.145
+    },
+    {
+      "id": "lit",
+      "name": "Lit",
+      "harnessName": "lit-v3.2.0-keyed",
+      "scriptMs": 13.2,
+      "totalMs": 90.9,
+      "memoryMb": 1.226
+    },
+    {
+      "id": "react",
+      "name": "React",
+      "harnessName": "react-hooks-v19.2.0-keyed",
+      "scriptMs": 28.03,
+      "totalMs": 112.3,
+      "memoryMb": 1.65
+    }
+  ],
+  "select": {
+    "coraliteMs": 0.1,
+    "vanillaMs": 0.7,
+    "othersMs": 0.7
+  },
+  "headline": {
+    "coraliteVsBaseline": 0.99,
+    "coraliteVsSlowest": 6.1
+  }
 }

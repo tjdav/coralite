@@ -21,7 +21,7 @@
     <section class="table-section">
       <div tabindex="0" role="region" aria-label="Scrollable table" class="table-scroll">
         <table class="ledger-table">
-        <th scope="col">
+        <thead>
           <tr>
             <th scope="col">Feature / Metric</th>
             <th scope="col" class="coralite-col">Coralite (Structural)</th>
@@ -72,39 +72,66 @@
     </section>
 
     <section class="benchmark-section">
-      <h2>No Virtual DOM. Native Speed.</h2>
-      <p>Data generated from the standard <code>js-framework-benchmark</code> suite. Because Coralite compiles to native Light DOM and physically strips server code, it avoids the memory and scripting overhead of Virtual DOM diffing.</p>
-      
-      <div class="metrics-grid">
-        <ui-card>
-          <div slot="header" class="metric-header">
-            <div class="icon-wrapper">
-              <ui-icon name="memory" size="32" class="icon-cyan"></ui-icon>
-            </div>
-            <h3>Memory Allocation</h3>
-          </div>
-          <div class="metric-value" style="color: var(--accent-cyan);">{{ memory }}</div>
-          <div class="metric-label">21_ready-memory</div>
-        </ui-card>
+      <h2>Native DOM. Near-native speed.</h2>
+      <p>Every framework below ran in the same <code>js-framework-benchmark</code> session on the same machine. Script time is the geometric mean of the eight interaction benchmarks - lower is better - and Vanilla JS is the baseline.</p>
+
+      <div class="table-scroll">
+        <table class="ledger-table bench-table">
+          <thead>
+            <tr>
+              <th scope="col">Framework</th>
+              <th scope="col">Script time</th>
+              <th scope="col">vs Vanilla JS</th>
+              <th scope="col">Ready memory</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Vanilla JS</td>
+              <td>{{ vanillaScript }}</td>
+              <td>{{ vanillaRatio }}</td>
+              <td>{{ vanillaMemory }}</td>
+            </tr>
+            <tr class="bench-coralite">
+              <td>Coralite</td>
+              <td class="coralite-col"><span class="highlight">{{ coraliteScript }}</span></td>
+              <td class="coralite-col">{{ coraliteRatio }}</td>
+              <td>{{ coraliteMemory }}</td>
+            </tr>
+            <tr>
+              <td>Svelte</td>
+              <td>{{ svelteScript }}</td>
+              <td>{{ svelteRatio }}</td>
+              <td>{{ svelteMemory }}</td>
+            </tr>
+            <tr>
+              <td>Lit</td>
+              <td>{{ litScript }}</td>
+              <td>{{ litRatio }}</td>
+              <td>{{ litMemory }}</td>
+            </tr>
+            <tr>
+              <td>React</td>
+              <td>{{ reactScript }}</td>
+              <td>{{ reactRatio }}</td>
+              <td>{{ reactMemory }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="bench-meta">{{ runDate }} · {{ machineLabel }} · data: <code>{{ artifactLabel }}</code></p>
+
+      <div class="metrics-grid metrics-grid-single">
         <ui-card>
           <div slot="header" class="metric-header">
             <div class="icon-wrapper">
               <ui-icon name="time" size="32" class="icon-violet"></ui-icon>
             </div>
-            <h3>Script Execution</h3>
+            <h3>Row Selection</h3>
           </div>
-          <div class="metric-value" style="color: var(--accent-violet);">{{ script }}</div>
-          <div class="metric-label">03_update10th1k_x16</div>
-        </ui-card>
-        <ui-card>
-          <div slot="header" class="metric-header">
-            <div class="icon-wrapper">
-              <ui-icon name="swap" size="32" class="icon-pink"></ui-icon>
-            </div>
-            <h3>Total Swap Duration</h3>
-          </div>
-          <div class="metric-value" style="color: var(--accent-pink);">{{ swap }}</div>
-          <div class="metric-label">05_swap1k</div>
+          <div class="metric-value" style="color: var(--accent-violet-text);">{{ selectScript }}</div>
+          <div class="metric-label">04_select1k · fastest of all frameworks (next: {{ selectOthers }})</div>
         </ui-card>
       </div>
     </section>
@@ -120,14 +147,26 @@
     const path = await import('node:path')
 
     const filePath = path.resolve(process.cwd(), 'src/data/benchmarks.json')
-    const rawData = await fs.readFile(filePath, 'utf8')
-    const data = JSON.parse(rawData)
+    const data = JSON.parse(await fs.readFile(filePath, 'utf8'))
 
-    return {
-      memory: data.memory,
-      script: data.script,
-      swap: data.swap
+    const byId = Object.fromEntries(data.frameworks.map(framework => [framework.id, framework]))
+    const baseline = byId[data.run.baseline]
+    const tokens = {
+      runDate: data.run.date,
+      machineLabel: data.run.machine || 'unknown machine',
+      artifactLabel: data.run.artifact,
+      selectScript: `${data.select.coraliteMs.toFixed(1)} ms`,
+      selectOthers: `${data.select.othersMs.toFixed(1)} ms`
     }
+
+    for (const framework of data.frameworks) {
+      tokens[`${framework.id}Script`] = `${framework.scriptMs.toFixed(1)} ms`
+      tokens[`${framework.id}Ratio`] = framework.id === baseline.id
+        ? '1.00x (baseline)'
+        : `${(framework.scriptMs / baseline.scriptMs).toFixed(2)}x`
+      tokens[`${framework.id}Memory`] = `${framework.memoryMb.toFixed(2)} MB`
+    }
+
+    return tokens
   }
 </script>
-
