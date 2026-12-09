@@ -36,6 +36,7 @@ import { getHtmlFile } from './utils/html.js'
 import { extractScriptStylesheets, clearScriptStylesheetCache } from './utils/dependency-stylesheets.js'
 import { parseHTML, getTokensFromString, hasIgnoreAttribute } from './utils/parse.js'
 import { extractPageScript, createIgnoredSlotsResolver } from './parser/html.js'
+import { createLRUCache } from '../shared/lru-cache.js'
 import {
   findHeadAndBody,
   injectExternalStyles,
@@ -281,6 +282,7 @@ export function createRenderer ({
   const outputFiles = {}
   const sriDigestCache = new Map()
   const inFlightCss = new Map()
+  const parsedTemplateCache = createLRUCache({ maxEntries: 32 })
   let activeBuilds = 0
   /** @type {any} */
   let globalScriptResult = null
@@ -1577,7 +1579,7 @@ export function createRenderer ({
       pageItem.content = content
 
       let elements
-      const cachedTemplate = pageItem._parsedTemplate
+      const cachedTemplate = parsedTemplateCache.get(pageItem.path.pathname)
       if (cachedTemplate && cachedTemplate.content === content) {
         const nodeMap = new Map()
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
@@ -1597,13 +1599,13 @@ export function createRenderer ({
         const nodeMap = new Map()
         const pristineRoot = cloneNode(nodeMap, elements.root, null)
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
-        pageItem._parsedTemplate = {
+        parsedTemplateCache.set(pageItem.path.pathname, {
           content,
           root: pristineRoot,
           customElements: cloneList(elements.customElements),
           tempElements: cloneList(elements.tempElements),
           skipRenderElements: cloneList(elements.skipRenderElements)
-        }
+        })
       }
 
       pageContext = {
@@ -4571,6 +4573,7 @@ export function createRenderer ({
     siteWideBundlePromise = null
     sriDigestCache.clear()
     inFlightCss.clear()
+    parsedTemplateCache.clear()
     clearASTCache()
     clearScriptStylesheetCache()
 

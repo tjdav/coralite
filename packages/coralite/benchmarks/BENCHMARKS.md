@@ -1,6 +1,6 @@
 # Coralite Performance Benchmarks
 
-Last updated: 2026-12-09T17:21:24.151Z
+Last updated: 2026-12-09T19:18:51.008Z
 
 **Environment:** Node v24.16.0 (linux x64)
 
@@ -74,7 +74,7 @@ Last updated: 2026-12-09T17:21:24.151Z
 
 | Framework | Rows | Heap Cap (MB) | Concurrency | Runs | OOM Runs | Wall (ms) | Rendered Pages | Peak RSS (MB) | Peak Heap Used (MB) | Heap After Build (MB) | Heap After GC (MB) | Manifest (MB) | External (MB) | ArrayBuffers (MB) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| rows250000 | 250000 | 2048 | default | 1 | 0 | 54495 | 250001 | 1510.1 | 1181.2 | 881.9 | 34.2 | 51.2 | 59 | 56.6 |
+| rows250000 | 250000 | 2048 | default | 1 | 0 | 55642 | 250001 | 1513 | 1181.5 | 254.6 | 34.3 | 51.4 | 57.7 | 55.3 |
 
 
 ## Reproduction Instructions

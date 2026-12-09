@@ -117,6 +117,7 @@ Recorded build-memory results (2026-12-08/09, 24-core AMD Ryzen 9 5900X):
 
 Notes:
 
+- The parsed-template and AST caches are LRU-bounded. At 250,000 pages the pre-GC heap at the end of the build dropped from ~917 MB to ~255 MB, while peak RSS (1516 → 1513 MB) and wall time (56.5 → 55.6 s) were unchanged.
 - The 250,000-page build first failed with `RangeError: Maximum call stack size exceeded` because all page render tasks were spread into an array; that is fixed and the build now completes.
 - Peak memory is dominated by not-yet-collected garbage: only ~24-35 MB survives a GC at 100K-250K pages. Tightening the heap cap lowers the peak without slowing the build, so the cap is the main lever.
 - Lowering page concurrency from the default to 2 did not lower the peak.
