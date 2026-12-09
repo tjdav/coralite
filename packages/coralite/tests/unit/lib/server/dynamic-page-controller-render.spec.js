@@ -33,6 +33,8 @@ describe('Dynamic page controller rendering', () => {
   export function server ({ route }) {
     return { title: 'Post ' + route.params.id }
   }
+
+  export function client () {}
 </script>`
     await writeFile(join(PAGES_DIR, 'posts', '[id].html'), postPage)
 
@@ -70,6 +72,20 @@ describe('Dynamic page controller rendering', () => {
         !result.content.includes('export function server'),
         `Controller script should be stripped from ${result.route.path}, got: ${result.content.slice(-500)}`
       )
+    }
+  })
+
+  it('serializes each output with its own page url', async () => {
+    const results = await app.build()
+    const postResults = results.filter(result => result.route?.path?.startsWith('/posts/'))
+
+    assert.strictEqual(postResults.length, 3, `Expected 3 post outputs, got ${postResults.length}`)
+
+    for (const result of postResults) {
+      const match = result.content.match(/"state":\{"page":\{"url":\{"pathname":"([^"]*)"/)
+      assert.ok(match, `Expected a serialized page url in ${result.route.path}`)
+      const pathname = match[1].replaceAll('\\u002F', '/')
+      assert.strictEqual(pathname, result.route.path, `Serialized page url should match the rendered route for ${result.route.path}`)
     }
   })
 })

@@ -1752,7 +1752,10 @@ export function createRenderer ({
     if (pageContext) {
       pageContext.route = routeObj
       if (pageContext.url) {
-        pageContext.url.pathname = routeObj.path
+        pageContext.url = {
+          ...pageContext.url,
+          pathname: routeObj.path
+        }
       }
     }
     if (activePageState && activePageState.page) {
@@ -1763,7 +1766,10 @@ export function createRenderer ({
       }
       activePageState.page.route = routeObj
       if (activePageState.page.url) {
-        activePageState.page.url.pathname = routeObj.path
+        activePageState.page.url = {
+          ...activePageState.page.url,
+          pathname: routeObj.path
+        }
       }
     }
     if (mappedComponent) {
