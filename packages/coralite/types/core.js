@@ -181,7 +181,7 @@
  * @property {{ port?: number, host?: string }} [server] - Script-specific server options.
  * @property {CoraliteDevConfig} [dev] - Development-server route and cache controls.
  * @property {{ input?: string[], processors?: Object }} [styles] - Script-specific styles options.
- * @property {{ concurrency?: number, manifestShards?: number }} [build] - Script-specific build options.
+ * @property {{ concurrency?: number, manifestShards?: number, workers?: number|'auto' }} [build] - Script-specific build options. `workers` renders large production builds across worker threads (default: 1).
  * @property {Record<string, any>} [store] - Global store config shape and initial values.
  */
 
