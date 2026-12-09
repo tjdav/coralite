@@ -1589,6 +1589,11 @@ export function createRenderer ({
         }
       } else {
         elements = parseHTML(content, normalizedOptions.ignoreByAttribute, normalizedOptions.skipRenderByAttribute, handleError)
+        extractPageScript(elements, {
+          filePath: pageItem.path.pathname,
+          rawContent: content,
+          getIgnoredSlots: createIgnoredSlotsResolver(app.components)
+        })
         const nodeMap = new Map()
         const pristineRoot = cloneNode(nodeMap, elements.root, null)
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
@@ -1600,12 +1605,6 @@ export function createRenderer ({
           skipRenderElements: cloneList(elements.skipRenderElements)
         }
       }
-
-      extractPageScript(elements, {
-        filePath: pageItem.path.pathname,
-        rawContent: content,
-        getIgnoredSlots: createIgnoredSlotsResolver(app.components)
-      })
 
       pageContext = {
         ...originalDocument.page,
