@@ -1,0 +1,37 @@
+{
+  "taskId": "build-memory-250k-cap2g",
+  "phase": "after",
+  "commit": "0abd2c82",
+  "source": {
+    "suiteHash": "a1aec6b3b2c8",
+    "dirty": true,
+    "dirtyEntries": 15
+  },
+  "runAt": "2026-12-09T17:21:24.151Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "build-memory": {
+      "rows250000": {
+        "rows": 250000,
+        "heapCapMb": 2048,
+        "concurrency": "default",
+        "runs": 1,
+        "oomRuns": 0,
+        "wallMs": 54495,
+        "renderedPages": 250001,
+        "peakRssMb": 1510.1,
+        "peakHeapUsedMb": 1181.2,
+        "afterBuildHeapMb": 881.9,
+        "afterGcHeapMb": 34.2,
+        "manifestMB": 51.2,
+        "externalMb": 59,
+        "arrayBuffersMb": 56.6
+      }
+    }
+  }
+}
