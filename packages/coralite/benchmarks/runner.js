@@ -16,6 +16,7 @@ import { runBuildPerformanceSuite } from './suites/07-build-performance/bench.js
 import { runManifestStoreSuite } from './suites/08-manifest-store/bench.js'
 import { runLocaleChunksSuite } from './suites/09-locale-chunks/bench.js'
 import { runListsStoreSuite } from './suites/10-lists-store/bench.js'
+import { runBuildMemorySuite } from './suites/11-build-memory/bench.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -107,7 +108,7 @@ Usage:
 
 Options:
   --help, -h          Display formatted CLI usage and exit
-  --suite=<name>, -s  Run a specific benchmark suite (bundle-hydration, hydration-payload, internal, stress, build-performance, manifest-store, locale-chunks, lists-store or all [default: all])
+  --suite=<name>, -s  Run a specific benchmark suite (bundle-hydration, hydration-payload, internal, stress, build-performance, manifest-store, locale-chunks, lists-store, build-memory or all [default: all])
   --frameworks=<list> Comma-separated list of frameworks to include in bundle-hydration (coraliteDynamic, react, vue, svelte)
   --store=<name>      Manifest store strategy for the manifest-store suite (legacy, compact, sharded, all)
   --mode=<name>       Strategy for the locale-chunks suite (plain, locales, all)
@@ -308,6 +309,28 @@ function formatTaskResults (resultsData, taskId, phase, sourceFingerprint) {
     }
   }
 
+  const buildMemory = resultsData.suites?.['build-memory']
+  if (buildMemory) {
+    results['build-memory'] = {}
+    for (const [scenario, metrics] of Object.entries(buildMemory)) {
+      results['build-memory'][scenario] = {
+        rows: metrics.rows,
+        heapCapMb: metrics.heapCapMb,
+        runs: metrics.runs,
+        oomRuns: metrics.oomRuns,
+        wallMs: metrics.wallMs,
+        renderedPages: metrics.renderedPages,
+        peakRssMb: metrics.peakRssMb,
+        peakHeapUsedMb: metrics.peakHeapUsedMb,
+        afterBuildHeapMb: metrics.afterBuildHeapMb,
+        afterGcHeapMb: metrics.afterGcHeapMb,
+        manifestMB: metrics.manifestMB,
+        externalMb: metrics.externalMb,
+        arrayBuffersMb: metrics.arrayBuffersMb
+      }
+    }
+  }
+
   return {
     taskId,
     phase,
@@ -346,7 +369,7 @@ async function main () {
   }
 
   const selectedSuite = flags.suite.toLowerCase()
-  const VALID_SUITES = ['all', 'bundle-hydration', 'bundle', 'hydration', 'internal', 'stress', 'lifecycle', 'hydration-payload', 'payload', 'build-performance', 'manifest-store', 'locale-chunks', 'lists-store']
+  const VALID_SUITES = ['all', 'bundle-hydration', 'bundle', 'hydration', 'internal', 'stress', 'lifecycle', 'hydration-payload', 'payload', 'build-performance', 'manifest-store', 'locale-chunks', 'lists-store', 'build-memory']
 
   if (!VALID_SUITES.includes(selectedSuite)) {
     console.error(`\n❌ Error: Unknown suite "${flags.suite}".`)
@@ -404,6 +427,12 @@ async function main () {
   if (selectedSuite === 'lists-store') {
     const listsStoreResults = await runListsStoreSuite({ iterations: flags.iterations })
     resultsData.suites['lists-store'] = listsStoreResults
+    triggerGC()
+  }
+
+  if (selectedSuite === 'build-memory') {
+    const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows })
+    resultsData.suites['build-memory'] = buildMemoryResults
     triggerGC()
   }
 
