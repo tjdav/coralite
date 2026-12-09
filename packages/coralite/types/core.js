@@ -235,6 +235,7 @@
  * @property {Object.<string, any>} [variables] - Local variables for the page
  * @property {Object[]} [dynamicPaths] - Internal development filter for enumerated dynamic outputs.
  * @property {boolean} [incremental] - Override configuration setting for skipping unchanged builds.
+ * @property {boolean} [skipAfterBuildHooks] - Internal: suppress the onAfterBuild hook trigger (used by isolated build workers).
  * @property {boolean} [failOnError=true] - Whether to throw CoraliteBuildError if any page rendering fails.
  * @property {boolean} [continueOnError] - Alias for failOnError: false.
  * @property {(info: CoraliteComponentBuildInfo) => void | Promise<void>} [onComponentBuild] - Optional callback function for handling component build reporting.
@@ -466,6 +467,7 @@
  * @property {(options: ComponentElementOptions) => Promise<CoraliteAnyNode | CoraliteAnyNode[]>} createComponentElement - The function that creates a component element from its definition.
  * @property {(path: string) => void} trackOutputFile - Registers an output file path for the build cleanup whitelist.
  * @property {() => string[]} getTrackedOutputFiles - Retrieves all tracked output file paths.
+ * @property {(context: { results?: CoraliteBuildResult[], error?: Error|null, duration?: number }) => Promise<void>} runAfterBuildHooks - Runs the onAfterBuild plugin hooks once outside a render (used by the worker pool after merging).
  * @property {(dest: string, content: string | Buffer, options?: import('node:fs').WriteFileOptions) => Promise<string>} writeFile - Writes a file to the output directory and tracks it for build cleanup.
  * @property {CoraliteOnError} [onError] - Internal or configured error/warning handler.
  * @property {(options: CoraliteStaticAsset) => Promise<string>} [registerAsset] - Copies/writes a static asset and registers optional declarative injection.

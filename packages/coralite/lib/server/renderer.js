@@ -4554,12 +4554,14 @@ export function createRenderer ({
         externalSignal.removeEventListener('abort', externalAbortHandler)
       }
       const duration = performance.now() - startTime
-      await hooks.trigger('onAfterBuild', {
-        results: results.filter(Boolean),
-        error: buildError,
-        duration,
-        app
-      })
+      if (buildOptions?.skipAfterBuildHooks !== true) {
+        await hooks.trigger('onAfterBuild', {
+          results: results.filter(Boolean),
+          error: buildError,
+          duration,
+          app
+        })
+      }
       renderQueues.delete(buildId)
       sealedQueues.delete(buildId)
       // Clean up local arrays to help GC

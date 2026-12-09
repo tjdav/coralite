@@ -18,6 +18,7 @@ const job = workerData
 const config = await loadConfig(job.projectRoot)
 const pagesDir = config.pages
 const writtenFiles = []
+const renderedResults = []
 
 const app = await createCoralite({
   components: config.components,
@@ -43,7 +44,17 @@ const app = await createCoralite({
   listStrategy: config.listStrategy
 })
 
-await app.build(job.buildPaths, { dynamicPaths: job.dynamicPaths }, async (result) => {
+await app.build(job.buildPaths, {
+  dynamicPaths: job.dynamicPaths,
+  skipAfterBuildHooks: true
+}, async (result) => {
+  renderedResults.push({
+    type: result.type,
+    path: result.path,
+    route: result.route,
+    status: result.status
+  })
+
   if (result.status === 'skipped') {
     return
   }
@@ -60,6 +71,10 @@ await app.build(job.buildPaths, { dynamicPaths: job.dynamicPaths }, async (resul
   writtenFiles.push(outFile)
 })
 
+for (const file of app.getTrackedOutputFiles()) {
+  writtenFiles.push(file)
+}
+
 if (job.writeAssets) {
   for (const file of Object.values(app.outputFiles || {})) {
     const isCss = (file.path || file.hashedPath || '').endsWith('.css')
@@ -74,5 +89,6 @@ if (job.writeAssets) {
 }
 
 await fs.writeFile(job.filesPath, JSON.stringify(writtenFiles))
+await fs.writeFile(job.resultsPath, JSON.stringify(renderedResults))
 
 process.exit(0)

@@ -12,7 +12,7 @@ Add `build.workers` to `defineConfig`, thread it through `lib/cli/commands/build
 
 - reloads the project config in its own isolate (`loadConfig(projectRoot)`) and calls `createCoralite()` afresh, so no live context crosses the thread boundary (Finding 1);
 - renders a disjoint slice of the build from an empty manifest: dynamic outputs are stride-split by `dynamicPaths`, static page files are owned by exactly one worker, and assets are written by worker 0 only;
-- runs the complete build lifecycle, so `paths()`, `server()` and hooks such as `onBeforeBuild`/`onAfterBuild` run once per worker and aggregate hooks see only that worker's slice (Finding 3).
+- runs the complete build lifecycle except `onAfterBuild`, so `paths()`, `server()` and hooks such as `onBeforeBuild` run once per worker (Finding 3). The main thread merges the manifests and then runs `onAfterBuild` once with the complete output.
 
 The main thread merges the per-worker manifests with `mergeManifests` after the workers exit. The design is validated by full-dist byte equality across worker counts, not just in-memory content. `worker_threads` share one address space, so the memory budget is process RSS and each worker's heap cap is derived from it. Worker mode always performs a full render; it targets cold, CPU-bound builds.
 

@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { partitionBuild, resolveWorkerCount, resolveWorkerHeapMb } from '../../../../lib/cli/commands/build-workers.js'
+import { mkdtemp, mkdir, writeFile, readFile, rm, appendFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { partitionBuild, resolveWorkerCount, resolveWorkerHeapMb, runParallelBuild } from '../../../../lib/cli/commands/build-workers.js'
 import { routeParamsKey } from '../../../../lib/server/route.js'
+import { createCoralite } from '../../../../lib/server/create.js'
+import { definePlugin } from '../../../../lib/server/plugin/define.js'
 
 /**
  * Builds a minimal collection item.
@@ -130,5 +135,89 @@ describe('partitionBuild', () => {
     const total = jobs.reduce((sum, job) => sum + job.dynamicPaths.length, 0)
 
     assert.equal(total, 200000)
+  })
+})
+
+describe('runParallelBuild', () => {
+  it('runs onAfterBuild once in the parent and tracks its output files', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'coralite-workers-'))
+    const pagesDir = join(root, 'pages')
+    const componentsDir = join(root, 'components')
+    const outputDir = join(root, 'dist')
+    const logPath = join(root, 'after-build.log')
+
+    try {
+      await mkdir(pagesDir, { recursive: true })
+      await mkdir(componentsDir, { recursive: true })
+      await writeFile(join(pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>')
+      await writeFile(join(pagesDir, '[id].html'), `<!DOCTYPE html>
+<html lang="en"><head><title>{{ id }}</title></head><body><h1>{{ id }}</h1></body></html>
+
+<script type="module">
+  export function paths () { return [{ id: 'a' }, { id: 'b' }] }
+  export function server ({ route }) { return { id: route.params.id } }
+</script>`)
+      await writeFile(join(root, 'coralite.config.js'), `import { appendFile } from 'node:fs/promises'
+
+export default {
+  output: ${JSON.stringify(outputDir)},
+  components: ${JSON.stringify(componentsDir)},
+  pages: ${JSON.stringify(pagesDir)},
+  plugins: [{
+    name: 'after-build-marker',
+    server: {
+      async onAfterBuild ({ app }) {
+        await appendFile(${JSON.stringify(logPath)}, 'run\\n')
+        await app.writeFile('after-build.txt', 'ran')
+      }
+    }
+  }]
+}
+`)
+
+      const app = await createCoralite({
+        components: componentsDir,
+        pages: pagesDir,
+        output: outputDir,
+        projectRoot: root,
+        cacheDir: join(root, '.coralite'),
+        mode: 'production',
+        incremental: false,
+        plugins: [definePlugin({
+          name: 'after-build-marker',
+          server: {
+            async onAfterBuild ({ app }) {
+              await appendFile(logPath, 'run\n')
+              await app.writeFile('after-build.txt', 'ran')
+            }
+          }
+        })]
+      })
+
+      const result = await runParallelBuild({
+        app,
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+
+      const log = await readFile(logPath, 'utf8')
+      assert.equal(log.trim().split('\n').length, 1, 'onAfterBuild should run exactly once across workers')
+      assert.equal(await readFile(join(outputDir, 'after-build.txt'), 'utf8'), 'ran')
+      assert.ok(
+        app.getTrackedOutputFiles().some(file => file.endsWith('after-build.txt')),
+        'hook output should be tracked for cleanup'
+      )
+      assert.equal(result.renderedPages, 3, 'page counter should exclude assets and hook files')
+      assert.ok(result.validFiles.some(file => file.endsWith('index.html')))
+    } finally {
+      await rm(root, {
+        recursive: true,
+        force: true
+      })
+    }
   })
 })

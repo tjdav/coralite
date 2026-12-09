@@ -142,6 +142,7 @@ function runWorker (job, paths, shared) {
         ...job,
         cacheDir: paths.cacheDir,
         filesPath: paths.filesPath,
+        resultsPath: paths.resultsPath,
         writeAssets: paths.index === 0,
         projectRoot: shared.projectRoot
       },
@@ -190,7 +191,8 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
       index,
       dir,
       cacheDir: path.join(dir, 'cache'),
-      filesPath: path.join(dir, 'files.json')
+      filesPath: path.join(dir, 'files.json'),
+      resultsPath: path.join(dir, 'results.json')
     }
   })
 
@@ -204,6 +206,7 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
   }
   sampleRss()
   const rssTimer = setInterval(sampleRss, 50)
+  const started = performance.now()
 
   try {
     await Promise.all(jobs.map((job, index) => runWorker(job, paths[index], {
@@ -225,21 +228,44 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     await manifestStore.save(merged)
 
     const validFiles = []
+    const results = []
     for (const entry of paths) {
       const written = JSON.parse(await fs.readFile(entry.filesPath, 'utf8'))
       for (const file of written) {
         validFiles.push(file)
       }
+      const workerResults = JSON.parse(await fs.readFile(entry.resultsPath, 'utf8'))
+      for (const result of workerResults) {
+        results.push(result)
+      }
     }
+
+    // Workers run the full build lifecycle but skip onAfterBuild: aggregate
+    // hooks must see the complete site and must not race on shared outputs.
+    await app.runAfterBuildHooks({
+      results,
+      error: null,
+      duration: performance.now() - started
+    })
 
     sampleRss()
 
     return {
-      renderedPages: validFiles.length,
+      renderedPages: validFiles.filter(file => file.endsWith('.html')).length,
       validFiles,
       peakRssMb: Number((peakRss / 1024 / 1024).toFixed(1)),
       workerHeapMb
     }
+  } catch (error) {
+    try {
+      await app.runAfterBuildHooks({
+        results: [],
+        error,
+        duration: performance.now() - started
+      })
+    } catch {
+    }
+    throw error
   } finally {
     clearInterval(rssTimer)
     await fs.rm(workersRoot, {
