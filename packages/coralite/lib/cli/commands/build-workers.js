@@ -13,25 +13,53 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { createManifestStore } from '../../server/utils/manifest-store.js'
 import { mergeManifests } from '../../server/utils/manifest-merge.js'
+import { routeParamsKey } from '../../server/route.js'
+import { CoraliteError } from '../../shared/errors.js'
 
 const MAX_AUTO_WORKERS = 4
-const WORKER_HEAP_MB = 1024
+const RSS_BUDGET_MB = 2000
+const MAIN_THREAD_RESERVE_MB = 300
 
 /**
  * Resolves the effective worker count.
+ *
+ * Accepts the configured value (`number` or `'auto'`) as well as a numeric
+ * string from the CLI. Invalid values throw instead of silently falling back
+ * to a serial build.
  *
  * @param {number|string|undefined} workers - Configured value.
  * @param {number} [parallelism] - Available parallelism.
  * @returns {number} Effective worker count.
  */
 export function resolveWorkerCount (workers, parallelism = os.availableParallelism()) {
+  if (workers === undefined || workers === null) {
+    return 1
+  }
   if (workers === 'auto') {
     return Math.min(MAX_AUTO_WORKERS, Math.max(1, parallelism - 1))
   }
-  if (typeof workers === 'number' && workers > 0) {
-    return Math.floor(workers)
+  const parsed = typeof workers === 'string' ? Number(workers.trim()) : workers
+  if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0) {
+    return Math.floor(parsed)
   }
-  return 1
+  throw new CoraliteError(`Invalid worker count "${workers}": expected a positive integer or "auto"`)
+}
+
+/**
+ * Derives the per-worker V8 heap cap from the process RSS budget.
+ *
+ * Worker threads share one address space, so the budget is enforced on
+ * process RSS by the caller; the heap cap is only the mechanism that keeps
+ * each worker isolate from growing without bound.
+ *
+ * @param {number} workerCount - Number of workers.
+ * @param {number} [budgetMb] - Total RSS budget in MB.
+ * @param {number} [reserveMb] - RSS reserved for the main thread and shared state.
+ * @returns {number} Old-generation heap cap per worker in MB.
+ */
+export function resolveWorkerHeapMb (workerCount, budgetMb = RSS_BUDGET_MB, reserveMb = MAIN_THREAD_RESERVE_MB) {
+  const count = Math.max(1, Math.floor(workerCount) || 1)
+  return Math.max(128, Math.floor((budgetMb - reserveMb) / count))
 }
 
 /**
@@ -68,10 +96,26 @@ export function partitionBuild (pages, workerCount) {
 
     if (isDynamic) {
       dynamicPagePaths.push(pagePath)
-      dynamicPaths.push(...enumeratedPaths)
+      for (const paramObj of enumeratedPaths) {
+        dynamicPaths.push(paramObj)
+      }
     } else {
       staticPagePaths.push(pagePath)
     }
+  }
+
+  // The renderer filters every dynamic page by the requested param keys, so a
+  // key that appears in two pages must belong to exactly one worker. Dedupe
+  // before the stride split or each worker would render every colliding key.
+  const uniqueDynamicPaths = []
+  const seenDynamicKeys = new Set()
+  for (const paramObj of dynamicPaths) {
+    const key = routeParamsKey(paramObj)
+    if (seenDynamicKeys.has(key)) {
+      continue
+    }
+    seenDynamicKeys.add(key)
+    uniqueDynamicPaths.push(paramObj)
   }
 
   return Array.from({ length: workerCount }, (_, index) => ({
@@ -79,7 +123,7 @@ export function partitionBuild (pages, workerCount) {
       ...dynamicPagePaths,
       ...staticPagePaths.filter((pagePath, position) => position % workerCount === index)
     ],
-    dynamicPaths: dynamicPaths.filter((paramObj, position) => position % workerCount === index)
+    dynamicPaths: uniqueDynamicPaths.filter((paramObj, position) => position % workerCount === index)
   }))
 }
 
@@ -120,15 +164,19 @@ function runWorker (job, paths, shared) {
 /**
  * Runs a parallel production build and merges the worker manifests.
  *
+ * Worker threads share the process address space, so the RSS sampled here
+ * covers every worker plus the orchestrator.
+ *
  * @param {Object} options - Parallel build options.
  * @param {Object} options.app - Main Coralite instance (already discovered pages).
  * @param {Object} options.config - Loaded project configuration.
  * @param {string} options.projectRoot - Project root directory.
  * @param {number} options.workerCount - Number of workers.
- * @returns {Promise<{ renderedPages: number, validFiles: string[] }>} Output files written by workers.
+ * @returns {Promise<{ renderedPages: number, validFiles: string[], peakRssMb: number, workerHeapMb: number }>} Output files written by workers.
  */
 export async function runParallelBuild ({ app, config, projectRoot, workerCount }) {
   const jobs = partitionBuild(app.pages, workerCount)
+  const workerHeapMb = resolveWorkerHeapMb(workerCount)
   const workersRoot = path.join(projectRoot, '.coralite', 'workers')
   await fs.rm(workersRoot, {
     recursive: true,
@@ -150,10 +198,17 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     await fs.mkdir(entry.cacheDir, { recursive: true })
   }
 
+  let peakRss = 0
+  const sampleRss = () => {
+    peakRss = Math.max(peakRss, process.memoryUsage().rss)
+  }
+  sampleRss()
+  const rssTimer = setInterval(sampleRss, 50)
+
   try {
     await Promise.all(jobs.map((job, index) => runWorker(job, paths[index], {
       projectRoot,
-      workerHeapMb: WORKER_HEAP_MB
+      workerHeapMb
     })))
 
     const workerManifests = []
@@ -164,7 +219,7 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     const merged = mergeManifests(workerManifests)
 
     const manifestStore = createManifestStore({
-      cacheDir: path.join(projectRoot, '.coralite', 'build'),
+      cacheDir: app.options?.cacheDir || path.join(projectRoot, '.coralite', 'build'),
       shards: config.build?.manifestShards
     })
     await manifestStore.save(merged)
@@ -172,14 +227,21 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     const validFiles = []
     for (const entry of paths) {
       const written = JSON.parse(await fs.readFile(entry.filesPath, 'utf8'))
-      validFiles.push(...written)
+      for (const file of written) {
+        validFiles.push(file)
+      }
     }
+
+    sampleRss()
 
     return {
       renderedPages: validFiles.length,
-      validFiles
+      validFiles,
+      peakRssMb: Number((peakRss / 1024 / 1024).toFixed(1)),
+      workerHeapMb
     }
   } finally {
+    clearInterval(rssTimer)
     await fs.rm(workersRoot, {
       recursive: true,
       force: true

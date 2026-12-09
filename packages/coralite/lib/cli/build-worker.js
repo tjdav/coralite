@@ -15,7 +15,7 @@ import loadConfig from './load-config.js'
 import { createCoralite } from 'coralite'
 
 const job = workerData
-const config = await loadConfig()
+const config = await loadConfig(job.projectRoot)
 const pagesDir = config.pages
 const writtenFiles = []
 
