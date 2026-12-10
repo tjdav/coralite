@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="460" viewBox="0 0 920 460" role="img" aria-label="Coralite worker-thread build performance: wall time drops from 53.7 to 20.5 seconds with four workers while peak RSS rises from 1.5 to 3.4 gigabytes">
+<style>
+.title { font: 700 24px system-ui, sans-serif; fill: #0f172a }
+.subtitle { font: 13px system-ui, sans-serif; fill: #64748b }
+.section { font: 700 15px system-ui, sans-serif; fill: #0f172a }
+.label { font: 12px system-ui, sans-serif; fill: #334155 }
+.value { font: 700 14px system-ui, sans-serif; fill: #0f172a }
+.speedup { font: 12px system-ui, sans-serif; fill: #7c3aed }
+.axis { font: 11px system-ui, sans-serif; fill: #94a3b8 }
+.foot { font: 11px system-ui, sans-serif; fill: #94a3b8 }
+</style>
+<rect width="920" height="460" fill="#ffffff"/>
+<text x="60" y="42" class="title">Worker threads for production builds</text>
+<text x="60" y="64" class="subtitle">250,000-row synthetic build on a 24-thread Ryzen 9 5900X with a 2 GB heap cap. Lower is better.</text>
+
+<rect x="40" y="112" width="410" height="260" rx="12" fill="#f8fafc"/>
+<rect x="470" y="112" width="410" height="260" rx="12" fill="#f8fafc"/>
+
+<text x="60" y="100" class="section">Wall time (seconds)</text>
+<g stroke="#e2e8f0">
+  <line x1="60" y1="340" x2="430" y2="340"/>
+  <line x1="60" y1="273" x2="430" y2="273"/>
+  <line x1="60" y1="207" x2="430" y2="207"/>
+  <line x1="60" y1="140" x2="430" y2="140"/>
+</g>
+<g class="axis" text-anchor="end">
+  <text x="48" y="344">0</text>
+  <text x="48" y="277">20</text>
+  <text x="48" y="211">40</text>
+  <text x="48" y="144">60 s</text>
+</g>
+<g fill="#7c3aed">
+  <rect x="100" y="161" width="64" height="179" rx="6" opacity="0.55"/>
+  <rect x="200" y="226" width="64" height="114" rx="6" opacity="0.78"/>
+  <rect x="300" y="262" width="64" height="78" rx="6"/>
+</g>
+<g class="value" text-anchor="middle">
+  <text x="132" y="151">53.7 s</text>
+  <text x="232" y="216">34.2 s</text>
+  <text x="332" y="252">20.5 s</text>
+</g>
+<g class="speedup" text-anchor="middle">
+  <text x="132" y="136">1.0×</text>
+  <text x="232" y="201">1.6×</text>
+  <text x="332" y="237">2.6×</text>
+</g>
+<g class="label" text-anchor="middle">
+  <text x="132" y="362">1 worker</text>
+  <text x="232" y="362">2 workers</text>
+  <text x="332" y="362">4 workers</text>
+</g>
+
+<text x="500" y="100" class="section">Peak RSS (gigabytes)</text>
+<g stroke="#e2e8f0">
+  <line x1="500" y1="340" x2="862" y2="340"/>
+  <line x1="500" y1="290" x2="862" y2="290"/>
+  <line x1="500" y1="240" x2="862" y2="240"/>
+  <line x1="500" y1="190" x2="862" y2="190"/>
+  <line x1="500" y1="140" x2="862" y2="140"/>
+</g>
+<g class="axis" text-anchor="end">
+  <text x="488" y="344">0</text>
+  <text x="488" y="294">1</text>
+  <text x="488" y="244">2</text>
+  <text x="488" y="194">3</text>
+  <text x="488" y="144">4 GB</text>
+</g>
+<g fill="#f59e0b">
+  <rect x="540" y="265" width="64" height="75" rx="6" opacity="0.65"/>
+  <rect x="640" y="200" width="64" height="140" rx="6" opacity="0.82"/>
+  <rect x="740" y="170" width="64" height="170" rx="6"/>
+</g>
+<g class="value" text-anchor="middle">
+  <text x="572" y="255">1.5 GB</text>
+  <text x="672" y="190">2.8 GB</text>
+  <text x="772" y="160">3.4 GB</text>
+</g>
+<g class="label" text-anchor="middle">
+  <text x="572" y="362">1 worker</text>
+  <text x="672" y="362">2 workers</text>
+  <text x="772" y="362">4 workers</text>
+</g>
+
+<text x="60" y="404" class="foot">Same output bytes as a serial build; the worker pool is opt-in because memory scales with the worker count.</text>
+<text x="60" y="424" class="foot">Source: benchmarks/results/workers-1-no-slowdown.json, workers-2-250k.json, workers-4-250k.json (single runs).</text>
+</svg>

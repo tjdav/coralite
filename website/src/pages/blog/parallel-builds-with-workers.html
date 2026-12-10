@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Faster Large Builds with Worker Threads"
+    description="Coralite spreads production builds across worker threads: 2.6x faster on a 250,000-row build with four workers, at the cost of memory."
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-12-10"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <span>Faster Large Builds with Worker Threads</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Performance</ui-badge>
+        <h1>Faster Large Builds with Worker Threads</h1>
+        <p class="subhead">Coralite can now spread a production build across worker threads. On a 250,000-row synthetic build, four workers finish in 20.5 seconds instead of 53.7 - 2.6x faster - while using more than twice the memory. See <a href="/docs/guide/building/#concurrency">Concurrency and workers</a> for the full reference.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">December 10, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>A production build is embarrassingly parallel work: every page is rendered independently, yet Coralite has always rendered them on one thread. On a large site that leaves most of the machine idle. The new worker pool slices the page set across worker threads and merges the results back.</p>
+
+        <h2 id="how-it-works">How it works</h2>
+        <p>Worker mode is opt-in. Each worker runs a complete build lifecycle in its own isolate: it loads the project config, discovers pages, and renders a disjoint slice of the outputs starting from an empty manifest. The main thread merges the per-worker manifests afterwards, so the manifest is written once and stays consistent.</p>
+        <p>Output bytes are identical to a serial build. Because every worker runs a full lifecycle, <code>paths()</code>, <code>server()</code> and hooks such as <code>onBeforeBuild</code> run once per worker. <code>onAfterBuild</code> is the exception: workers skip it and the main thread runs it once after the merge, so site-wide hooks like sitemaps, feeds and image generation see the complete output and never race on shared files.</p>
+        <p>Incremental rebuilds stay on the serial path. Worker mode is aimed at cold, CPU-bound builds, where the parallelism actually pays for itself.</p>
+
+        <h2 id="renderer-groundwork">Renderer groundwork</h2>
+        <p>Parallel builds only work if the renderer can be sliced safely. That meant four supporting changes:</p>
+        <ul>
+          <li><strong>Manifest merging</strong> - per-worker manifests are combined into one without losing shards or output entries.</li>
+          <li><strong>Bounded parsed-template and AST caches</strong> - the caches now have a size limit, so a long-running worker cannot grow without bound.</li>
+          <li><strong>Page controller extraction before caching</strong> - a parsed template is cached only after its page controller has been extracted, so a cached template cannot leak one page's controller into another.</li>
+          <li><strong>Page URL isolation per rendered output</strong> - each rendered page sees its own URL, which matters when outputs are rendered out of order by different workers.</li>
+        </ul>
+
+        <h2 id="the-numbers">The numbers</h2>
+        <p>The internal build-memory suite renders 250,000 rows on a 24-thread Ryzen 9 5900X with a 2 GB heap cap. One worker takes <strong>53.7 seconds</strong>; two take <strong>34.2 seconds</strong>; four take <strong>20.5 seconds</strong>. That is a 1.6x speedup with two workers and 2.6x with four.</p>
+
+        <figure>
+          <img src="/images/benchmarks/build-workers.svg" alt="Bar charts showing wall time falling from 53.7 to 34.2 to 20.5 seconds and peak RSS rising from 1.5 to 2.8 to 3.4 gigabytes for 1, 2 and 4 workers" width="920" height="460" loading="lazy" decoding="async" />
+          <figcaption>Wall time and peak RSS by worker count, lower is better. Data from the <code>workers-*</code> result files in <code>benchmarks/results/</code> (single runs).</figcaption>
+        </figure>
+
+        <h2 id="memory-trade-off">Memory is the trade-off</h2>
+        <p>Worker threads share one process address space, so the memory budget is process RSS. Coralite derives each worker's V8 heap cap from a 2 GB RSS budget with roughly 300 MB reserved for the main thread - more workers means a smaller cap per worker, and a worker that exhausts its cap fails the build. On the 250,000-row run, peak RSS rose from 1.5 GB with one worker to 3.4 GB with four. That is why the pool is opt-in: pick a worker count your machine's memory can actually hold.</p>
+
+        <h2 id="using-it">Using it</h2>
+        <p>Enable workers in the build config:</p>
+
+        <code-block language="javascript" filename="coralite.config.js">
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  build: {
+    // a positive integer, or "auto" for min(4, availableParallelism() - 1)
+    workers: 'auto'
+  }
+})
+        </code-block>
+
+        <p>Or per invocation on the command line:</p>
+
+        <code-block language="bash">
+coralite build --workers 4
+coralite build --workers auto
+        </code-block>
+
+        <p>If a build is small enough that one thread finishes it quickly, leave workers at the default of 1 - the serial path has the lowest memory footprint and is the only path used for incremental rebuilds.</p>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/docs/guide/building/#concurrency">Build guide →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
