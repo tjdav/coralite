@@ -184,6 +184,15 @@
 
             <p>To use client-only APIs (like <code>window</code>, <code>document</code>, or the component's <code>AbortSignal</code>), the returned helper functions encapsulate that logic within their own bodies.</p>
 
+            <h3 id="which-context-reaches-which-block">Which Context Reaches Which Block</h3>
+
+            <ul>
+              <li><strong>Top-level <code>context</code></strong> is isomorphic: it is available in <code>getters</code>, <code>slots</code>, <code>style</code>, <code>server()</code> and <code>client()</code>, exposed under the plugin's name (e.g. <code>context.myPlugin</code> or <code>{ myPlugin }</code>).</li>
+              <li><strong><code>server.context</code></strong> is only available in <code>server()</code> (component and page). Getters never receive it - persist the data to <code>state</code> in <code>server()</code> and read <code>state</code> in the getter.</li>
+              <li><strong><code>client.context</code></strong> is only available in <code>client()</code>.</li>
+              <li><strong><code>provide</code> / <code>consume</code></strong> is component-tree context, separate from plugin context.</li>
+            </ul>
+
             <h3 id="inter-plugin-communication">Inter-Plugin Communication</h3>
 
             <p>Because Phase 1 of the resolver runs during initialization, you can use it to share services between plugins. Any property added to the <code>pluginContext</code> object in Phase 1 becomes available to all subsequent plugins.</p>

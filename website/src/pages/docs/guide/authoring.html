@@ -38,6 +38,8 @@
 
             <p>Components and pages share the same flat named-export vocabulary; plugins use <code>definePlugin</code>. All three layers share the same blocks and static validation model. <code>defineComponent</code> and <code>definePage</code> wrappers remain supported for legacy code.</p>
 
+            <p>Plugin helpers reach isomorphic blocks (<code>getters</code>, <code>slots</code>, <code>style</code>) and both handlers through the plugin's top-level <code>context</code>, while <code>server.context</code> / <code>client.context</code> stay in their own handlers - see <a href="/docs/guide/plugins/#which-context-reaches-which-block">Which Context Reaches Which Block</a>.</p>
+
             <code-block language="javascript" filename="Unified Declarations">
         import { definePlugin } from 'coralite'
 

@@ -15,11 +15,12 @@ All source is `.js` (ESM). No `.ts`, `.tsx`, `.jsx`, or `.mjs` in the source tre
 - **Component export form rule**: Handlers use `export function` (`server`, `client`, `onError`). Configuration declarations use `export const` (`attributes`, `getters`, `style`, `slots`, `provide`, `consume`, `formControl`, `listStrategy`). Extra/helper exports are ignored by the compiler and preserved in module scope.
 - Templates use flat `{{ token }}` only. No expressions, dot notation, or function calls.
 - No inline event handlers. Bind in `client()` with `refs()` + `{ signal }`.
-- Getter signature: `({ state, route, ... })` or `(context) => context.state...`.
+- Getter signature: `({ state, route, ...pluginContext })` or `(context) => context.state...`. Plugin helpers are available by name (e.g. `({ state, $t })`).
 - Style function signature: `({ state }) => ...` or `(context) => context.state...`.
 - Slots function signature: `({ nodes, state }) => ...` or `(context) => context.nodes`.
 - **Plugin context injection targets**: Top-level `context` is ubiquitous across Component and Page `server`, `getters`, `client`, `slots`, and `style`. `server.context` is injected into Component `server()` and Page `server`. `client.context` is injected into Component `client()` and Page `client`. Core framework keys (`route`, `app`, `session`, `signal`, `store`, `page`) take precedence over plugin keys.
 - **Getter isomorphism invariant**: Getters are isomorphic pure derivation functions that evaluate synchronously during SSR and reactive browser updates. Getters strictly receive `{ state, route, root, refs, slots, isServer, signal, store }` plus any ubiquitous properties provided by top-level plugin `context` (e.g. `({ state, $t })`). Getters **never** receive environment-specific plugin context (`server.context` or `client.context`). To use data from `server.context`, perform plugin operations in `server()`, persist to `state`, and read from `state` in getters.
+- **Plugin context cheatsheet**: Top-level plugin `context` is isomorphic and appears in `getters`, `slots`, `style`, `server()` and `client()` under the plugin's name. `server.context` / `client.context` only appear in their own handler - to use them in getters, persist to `state` in `server()`. `provide` / `consume` is component context, not plugin context.
 
 ### Zero-JS static components
 
