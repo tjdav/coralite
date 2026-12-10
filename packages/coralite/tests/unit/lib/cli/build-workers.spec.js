@@ -325,6 +325,10 @@ export default {
         workerCount: 2
       })
       assert.equal(second.renderedPages, 0, 'unchanged pages should be skipped')
+      assert.ok(
+        second.validFiles.some(file => file.endsWith('index.html')),
+        'skipped outputs must stay in the valid-file set so cleanup does not delete them'
+      )
 
       const manifestStore = createManifestStore({ cacheDir })
       const manifest = await manifestStore.load()

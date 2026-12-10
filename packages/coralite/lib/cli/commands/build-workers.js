@@ -377,7 +377,7 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
     sampleRss()
 
     return {
-      renderedPages: validFiles.filter(file => file.endsWith('.html')).length,
+      renderedPages: results.filter(result => result.type === 'page' && result.status !== 'skipped' && result.status !== 'failed').length,
       validFiles,
       peakRssMb: Number((peakRss / 1024 / 1024).toFixed(1)),
       workerHeapMb
