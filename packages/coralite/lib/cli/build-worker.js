@@ -17,7 +17,7 @@ import { createCoralite } from 'coralite'
 const job = workerData
 const config = await loadConfig(job.projectRoot)
 const pagesDir = config.pages
-const writtenFiles = []
+const validFiles = []
 const renderedResults = []
 
 const app = await createCoralite({
@@ -55,24 +55,24 @@ await app.build(job.buildPaths, {
     status: result.status
   })
 
-  if (result.status === 'skipped') {
-    return
-  }
-  if (result.status === 'failed' || typeof result.content !== 'string') {
-    return
-  }
-
   const relativeDir = path.relative(pagesDir, result.path.dirname)
   const outDir = path.join(config.output, relativeDir)
   const outFile = path.join(outDir, result.path.filename)
 
+  // Skipped pages keep their existing output: mark it valid so the CLI's
+  // stale-file cleanup does not delete it.
+  validFiles.push(outFile)
+
+  if (result.status === 'skipped' || result.status === 'failed' || typeof result.content !== 'string') {
+    return
+  }
+
   await fs.mkdir(outDir, { recursive: true })
   await fs.writeFile(outFile, result.content)
-  writtenFiles.push(outFile)
 })
 
 for (const file of app.getTrackedOutputFiles()) {
-  writtenFiles.push(file)
+  validFiles.push(file)
 }
 
 if (job.writeAssets) {
@@ -84,11 +84,11 @@ if (job.writeAssets) {
       : path.join(baseDir, file.hashedPath)
     await fs.mkdir(path.dirname(outFile), { recursive: true })
     await fs.writeFile(outFile, file.contents !== undefined ? file.contents : file.text)
-    writtenFiles.push(outFile)
+    validFiles.push(outFile)
   }
 }
 
-await fs.writeFile(job.filesPath, JSON.stringify(writtenFiles))
+await fs.writeFile(job.filesPath, JSON.stringify(validFiles))
 await fs.writeFile(job.resultsPath, JSON.stringify(renderedResults))
 
 process.exit(0)

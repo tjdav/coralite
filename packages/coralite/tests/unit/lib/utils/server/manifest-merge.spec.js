@@ -73,6 +73,13 @@ describe('mergeManifests', () => {
     assert.deepEqual(merged.failed, ['/bad-1/', '/bad-2/'])
   })
 
+  it('preserves the testing mocks hash so the next build is not forced to rebuild', () => {
+    const first = workerManifest({ rendered: ['/a/'] })
+    first.testingMocksHash = 'mocks-hash'
+    const merged = mergeManifests([first, workerManifest({ rendered: ['/b/'] })])
+    assert.equal(merged.testingMocksHash, 'mocks-hash')
+  })
+
   it('produces the same result as a single-worker manifest', () => {
     const single = workerManifest({
       rendered: ['/a/', '/b/'],

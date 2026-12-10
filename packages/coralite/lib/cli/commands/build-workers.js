@@ -1,10 +1,12 @@
 /**
  * Parallel build orchestration for large sites.
  *
- * The main thread partitions concrete outputs across worker threads, each
- * worker runs an isolated Coralite instance over its slice with an empty
- * manifest, and the main thread merges the resulting manifests once the
- * workers have exited. Workers therefore always perform a full render.
+ * The main thread partitions concrete outputs across worker threads and, when
+ * incremental builds are enabled, seeds each worker with the matching slice of
+ * the previous manifest so the normal skip checks can run inside the worker.
+ * Each worker runs an isolated Coralite instance over its slice, and the main
+ * thread merges the resulting manifests and removes outputs that no longer
+ * exist.
  */
 
 import fs from 'node:fs/promises'
@@ -14,6 +16,8 @@ import { Worker } from 'node:worker_threads'
 import { createManifestStore } from '../../server/utils/manifest-store.js'
 import { mergeManifests } from '../../server/utils/manifest-merge.js'
 import { routeParamsKey } from '../../server/route.js'
+import { computeRouteAndOutputPath } from '../../server/renderer.js'
+import { buildConcreteUrl } from '../../server/routes/validate.js'
 import { CoraliteError } from '../../shared/errors.js'
 
 const MAX_AUTO_WORKERS = 4
@@ -88,7 +92,8 @@ export function partitionBuild (pages, workerCount) {
   const staticPagePaths = []
   const dynamicPaths = []
 
-  for (const item of Object.values(pages.collection || {})) {
+  for (const item of Object.values(pages.collection || {})
+    .sort((a, b) => path.join(a.path.dirname, a.path.filename).localeCompare(path.join(b.path.dirname, b.path.filename)))) {
     const page = pageOf(item)
     const enumeratedPaths = Array.isArray(page?.enumeratedPaths) ? page.enumeratedPaths : []
     const isDynamic = enumeratedPaths.length > 0 || (Array.isArray(page?.routeParams) && page.routeParams.length > 0)
@@ -125,6 +130,81 @@ export function partitionBuild (pages, workerCount) {
     ],
     dynamicPaths: uniqueDynamicPaths.filter((paramObj, position) => position % workerCount === index)
   }))
+}
+
+/**
+ * Picks the entries of a manifest section matching a set of keys.
+ *
+ * @param {Object|undefined} section - Manifest section keyed by output path.
+ * @param {Set<string>} keys - Wanted keys.
+ * @returns {Object} Filtered section.
+ */
+function pickManifestEntries (section, keys) {
+  const picked = {}
+  for (const key of keys) {
+    if (section && section[key] !== undefined) {
+      picked[key] = section[key]
+    }
+  }
+  return picked
+}
+
+/**
+ * Resolves the concrete output pathnames a worker is responsible for.
+ *
+ * @param {Object} job - Worker job.
+ * @param {Map<string, Object>} pageBySourcePath - Page collection items keyed by source path.
+ * @param {{ cleanUrls: boolean, pagesRoot: string }} options - Path resolution options.
+ * @returns {Set<string>} Target output pathnames.
+ */
+export function resolveWorkerTargets (job, pageBySourcePath, { cleanUrls, pagesRoot }) {
+  const dynamicKeys = new Set((job.dynamicPaths || []).map(routeParamsKey))
+  const targets = new Set()
+
+  for (const buildPath of job.buildPaths) {
+    const item = pageBySourcePath.get(buildPath)
+    if (!item) {
+      continue
+    }
+    const page = pageOf(item)
+    const routePattern = page?.routePattern || '/'
+    const routeParams = Array.isArray(page?.routeParams) ? page.routeParams : []
+    const routeSegments = Array.isArray(page?.routeSegments) ? page.routeSegments : []
+    const enumeratedPaths = Array.isArray(page?.enumeratedPaths) ? page.enumeratedPaths : []
+    const isDynamic = routeParams.length > 0 || routeSegments.some(segment => segment.type === 'param' || segment.type === 'catchall')
+
+    if (isDynamic) {
+      const patternEntry = {
+        pattern: routePattern,
+        params: routeParams,
+        segments: routeSegments
+      }
+      for (const paramObj of enumeratedPaths) {
+        if (!dynamicKeys.has(routeParamsKey(paramObj))) {
+          continue
+        }
+        const concretePath = buildConcreteUrl(patternEntry, paramObj)
+        targets.add(computeRouteAndOutputPath(concretePath, cleanUrls, pagesRoot).targetOutPath)
+      }
+    } else {
+      const staticPattern = page?.routePattern || page?.url?.pathname || '/'
+      targets.add(computeRouteAndOutputPath(staticPattern, cleanUrls, pagesRoot, page?.is404).targetOutPath)
+    }
+  }
+
+  return targets
+}
+
+/**
+ * Resolves the written output file for a manifest output pathname.
+ *
+ * @param {string} outputPathname - Manifest key under the pages root.
+ * @param {string} pagesRoot - Pages root directory.
+ * @param {string} output - Build output directory.
+ * @returns {string} Output file path.
+ */
+function outputFilePathFor (outputPathname, pagesRoot, output) {
+  return path.join(output, path.relative(pagesRoot, path.dirname(outputPathname)), path.basename(outputPathname))
 }
 
 /**
@@ -173,9 +253,10 @@ function runWorker (job, paths, shared) {
  * @param {Object} options.config - Loaded project configuration.
  * @param {string} options.projectRoot - Project root directory.
  * @param {number} options.workerCount - Number of workers.
+ * @param {boolean} [options.incremental=true] - Whether workers may reuse the previous manifest.
  * @returns {Promise<{ renderedPages: number, validFiles: string[], peakRssMb: number, workerHeapMb: number }>} Output files written by workers.
  */
-export async function runParallelBuild ({ app, config, projectRoot, workerCount }) {
+export async function runParallelBuild ({ app, config, projectRoot, workerCount, incremental = true }) {
   const jobs = partitionBuild(app.pages, workerCount)
   const workerHeapMb = resolveWorkerHeapMb(workerCount)
   const workersRoot = path.join(projectRoot, '.coralite', 'workers')
@@ -200,6 +281,38 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     await fs.mkdir(entry.cacheDir, { recursive: true })
   }
 
+  const pagesRoot = app.options?.path?.pages || config.pages
+  const output = config.output
+  const manifestShards = app.options?.manifestShards ?? config.build?.manifestShards
+  const manifestStore = createManifestStore({
+    cacheDir: app.options?.cacheDir || path.join(projectRoot, '.coralite', 'build'),
+    shards: manifestShards
+  })
+  const previousManifest = incremental ? await manifestStore.load() : null
+  let targetSets = []
+  if (previousManifest) {
+    const pageBySourcePath = new Map()
+    for (const item of Object.values(app.pages.collection || {})) {
+      pageBySourcePath.set(path.join(item.path.dirname, item.path.filename), item)
+    }
+    targetSets = jobs.map(job => resolveWorkerTargets(job, pageBySourcePath, {
+      cleanUrls: Boolean(app.options?.cleanUrls),
+      pagesRoot
+    }))
+    for (let index = 0; index < jobs.length; index++) {
+      const slice = {
+        ...previousManifest,
+        physical: pickManifestEntries(previousManifest.physical, targetSets[index]),
+        virtual: pickManifestEntries(previousManifest.virtual, targetSets[index])
+      }
+      const workerStore = createManifestStore({
+        cacheDir: paths[index].cacheDir,
+        shards: manifestShards
+      })
+      await workerStore.save(slice)
+    }
+  }
+
   let peakRss = 0
   const sampleRss = () => {
     peakRss = Math.max(peakRss, process.memoryUsage().rss)
@@ -216,15 +329,32 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
 
     const workerManifests = []
     for (const entry of paths) {
-      const store = createManifestStore({ cacheDir: entry.cacheDir })
+      const store = createManifestStore({
+        cacheDir: entry.cacheDir,
+        shards: manifestShards
+      })
       workerManifests.push(await store.load())
     }
     const merged = mergeManifests(workerManifests)
 
-    const manifestStore = createManifestStore({
-      cacheDir: app.options?.cacheDir || path.join(projectRoot, '.coralite', 'build'),
-      shards: config.build?.manifestShards
-    })
+    if (previousManifest) {
+      const allTargets = new Set()
+      for (const targets of targetSets) {
+        for (const target of targets) {
+          allTargets.add(target)
+        }
+      }
+      const previousKeys = [
+        ...Object.keys(previousManifest.physical || {}),
+        ...Object.keys(previousManifest.virtual || {})
+      ]
+      for (const key of previousKeys) {
+        if (!allTargets.has(key)) {
+          await fs.rm(outputFilePathFor(key, pagesRoot, output), { force: true })
+        }
+      }
+    }
+
     await manifestStore.save(merged)
 
     const validFiles = []
@@ -251,7 +381,7 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount 
     sampleRss()
 
     return {
-      renderedPages: validFiles.filter(file => file.endsWith('.html')).length,
+      renderedPages: results.filter(result => result.type === 'page' && result.status !== 'skipped' && result.status !== 'failed').length,
       validFiles,
       peakRssMb: Number((peakRss / 1024 / 1024).toFixed(1)),
       workerHeapMb
