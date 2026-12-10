@@ -272,10 +272,19 @@ export const routerPlugin = definePlugin({
         }
       }
 
+      /**
+       * Returns the container's sole `<slot>` child, ignoring comments and
+       * whitespace-only text. Containers with any other content, including a
+       * second `<slot>`, return null so callers fall back to replacing the
+       * container's children wholesale.
+       * @param {Node|null} container - Outlet or parsed page container.
+       * @returns {HTMLSlotElement|null} The single slot node, or null.
+       */
       function getSingleOutletSlot (container) {
         if (!container || !container.childNodes) {
           return null
         }
+        /** @type {HTMLSlotElement|null} */
         let slotNode = null
         const children = container.childNodes
         for (let i = 0; i < children.length; i++) {
@@ -290,7 +299,9 @@ export const routerPlugin = definePlugin({
             continue
           }
           if (node.nodeType === ELEMENT_NODE && node.nodeName === 'SLOT' && !slotNode) {
-            slotNode = node
+            /** @type {any} */
+            const slot = node
+            slotNode = slot
             continue
           }
           return null
