@@ -210,7 +210,7 @@ export default defineConfig({
         ]
                 </code-block>
               </li>
-              <li><code>build</code> — Build controls. <code>concurrency</code> caps parallel page work; <code>workers</code> renders a production build across worker threads (positive integer or <code>"auto"</code>, default <code>1</code>); <code>manifestShards</code> is experimental and currently slower than the compact default.
+              <li><code>build</code> — Build controls. <code>concurrency</code> caps parallel page work; <code>workers</code> renders a production build across worker threads (positive integer or <code>"auto"</code>, default <code>1</code>) and reuses the previous manifest to skip unchanged pages when <code>incremental</code> is enabled; <code>manifestShards</code> is experimental and currently slower than the compact default.
                 <code-block language="javascript">
         build: {
           concurrency: 8,
