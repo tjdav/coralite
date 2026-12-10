@@ -45,7 +45,8 @@ function parseArgs () {
     mode: 'all',
     variant: 'current',
     concurrency: undefined,
-    heapCap: undefined
+    heapCap: undefined,
+    workers: undefined
   }
 
   for (let i = 0; i < args.length; i++) {
@@ -70,6 +71,10 @@ function parseArgs () {
       flags.heapCap = parseInt(arg.split('=')[1], 10) || undefined
     } else if (arg === '--heap-cap' && i + 1 < args.length) {
       flags.heapCap = parseInt(args[++i], 10) || undefined
+    } else if (arg.startsWith('--workers=')) {
+      flags.workers = parseInt(arg.split('=')[1], 10) || undefined
+    } else if (arg === '--workers' && i + 1 < args.length) {
+      flags.workers = parseInt(args[++i], 10) || undefined
     } else if (arg.startsWith('--frameworks=')) {
       flags.frameworks = arg.split('=')[1].split(',').map(s => s.trim()).filter(Boolean)
     } else if (arg === '--frameworks' && i + 1 < args.length) {
@@ -126,6 +131,7 @@ Options:
   --rows=<n>, -r      Number of dynamic records for build-performance and build-memory (default: 1000)
   --concurrency=<n>   Page render concurrency for build-memory (default: framework default)
   --heap-cap=<mb>     Heap cap for each build-memory child process (default: 4096)
+  --workers=<n>       Worker threads for build-memory (default: 1)
   --task-id=<id>      Identifier for the result file (default: adhoc)
   --phase=<phase>     Phase of run: before, after, baseline (default: after)
   --save              Write results to benchmarks/results/<task-id>.json
@@ -330,6 +336,7 @@ function formatTaskResults (resultsData, taskId, phase, sourceFingerprint) {
         rows: metrics.rows,
         heapCapMb: metrics.heapCapMb,
         concurrency: metrics.concurrency,
+        workers: metrics.workers,
         runs: metrics.runs,
         oomRuns: metrics.oomRuns,
         oomConfirmed: metrics.oomConfirmed,
@@ -338,9 +345,13 @@ function formatTaskResults (resultsData, taskId, phase, sourceFingerprint) {
         wallMs: metrics.wallMs,
         renderedPages: metrics.renderedPages,
         peakRssMb: metrics.peakRssMb,
+        rssBudgetMb: metrics.rssBudgetMb,
+        withinRssBudget: metrics.withinRssBudget,
         peakHeapUsedMb: metrics.peakHeapUsedMb,
         afterBuildHeapMb: metrics.afterBuildHeapMb,
+        afterBuildRssMb: metrics.afterBuildRssMb,
         afterGcHeapMb: metrics.afterGcHeapMb,
+        afterGcRssMb: metrics.afterGcRssMb,
         manifestMB: metrics.manifestMB,
         externalMb: metrics.externalMb,
         arrayBuffersMb: metrics.arrayBuffersMb
@@ -448,7 +459,7 @@ async function main () {
   }
 
   if (selectedSuite === 'build-memory') {
-    const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows, concurrency: flags.concurrency, heapCapMb: flags.heapCap })
+    const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows, concurrency: flags.concurrency, heapCapMb: flags.heapCap, workers: flags.workers })
     resultsData.suites['build-memory'] = buildMemoryResults
     triggerGC()
   }

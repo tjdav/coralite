@@ -1,6 +1,6 @@
 # Coralite Performance Benchmarks
 
-Last updated: 2026-12-09T17:21:24.151Z
+Last updated: 2026-12-09T19:52:47.761Z
 
 **Environment:** Node v24.16.0 (linux x64)
 
@@ -72,9 +72,9 @@ Last updated: 2026-12-09T17:21:24.151Z
 
 ### build-memory
 
-| Framework | Rows | Heap Cap (MB) | Concurrency | Runs | OOM Runs | Wall (ms) | Rendered Pages | Peak RSS (MB) | Peak Heap Used (MB) | Heap After Build (MB) | Heap After GC (MB) | Manifest (MB) | External (MB) | ArrayBuffers (MB) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| rows250000 | 250000 | 2048 | default | 1 | 0 | 54495 | 250001 | 1510.1 | 1181.2 | 881.9 | 34.2 | 51.2 | 59 | 56.6 |
+| Framework | Rows | Heap Cap (MB) | Concurrency | workers | Runs | OOM Runs | Wall (ms) | Rendered Pages | Peak RSS (MB) | Peak Heap Used (MB) | Heap After Build (MB) | afterBuildRssMb | Heap After GC (MB) | afterGcRssMb | Manifest (MB) | External (MB) | ArrayBuffers (MB) | rssBudgetMb | withinRssBudget |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| rows250000w4 | 250000 | 2048 | default | 4 | 1 | 0 | 20507 | 250001 | 3381 | 253.6 | 253.6 | 3285 | 56 | 3164.6 | 51.4 | 54.9 | 52.5 | 2048 | false |
 
 
 ## Reproduction Instructions

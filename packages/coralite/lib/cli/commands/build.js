@@ -6,6 +6,7 @@ import { deleteDirectoryRecursive, copyDirectory, toMS, toTime, displayError, di
 import { createCoralite } from 'coralite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import ora from 'ora'
+import { resolveWorkerCount, runParallelBuild } from './build-workers.js'
 
 /**
  * @param {import('../../../types/index.js').CoraliteConfig} config - The configuration object.
@@ -148,37 +149,64 @@ export async function buildCommand (config, options, logger = null) {
       }
     }
 
-    await coralite.build(null, buildOptions, async (result) => {
-      const relativeDir = relative(config.pages, result.path.dirname)
-      const outDir = join(config.output, relativeDir)
-      const outFile = join(outDir, result.path.filename)
+    const workerCount = resolveWorkerCount(options.workers ?? config.build?.workers)
 
-      validFiles.add(outFile)
+    if (workerCount > 1) {
+      if (componentSpinner) {
+        componentSpinner.succeed('Components built')
+      }
+      const parallelSpinner = options.verbose
+        ? null
+        : createSpinner(`Building pages in ${workerCount} workers...`).start()
+      try {
+        const parallel = await runParallelBuild({
+          app: coralite,
+          config,
+          projectRoot,
+          workerCount
+        })
+        pageCount += parallel.renderedPages
+        for (const file of parallel.validFiles) {
+          validFiles.add(file)
+        }
+        parallelSpinner?.succeed(`Pages built (${pageCount} rendered across ${workerCount} workers)`)
+      } catch (error) {
+        parallelSpinner?.fail('Page build failed')
+        throw error
+      }
+    } else {
+      await coralite.build(null, buildOptions, async (result) => {
+        const relativeDir = relative(config.pages, result.path.dirname)
+        const outDir = join(config.output, relativeDir)
+        const outFile = join(outDir, result.path.filename)
 
-      if (result.status === 'skipped') {
-        skippedCount++
+        validFiles.add(outFile)
+
+        if (result.status === 'skipped') {
+          skippedCount++
+          if (options.verbose) {
+            log(toTime() + colours.gray('[-] cached: ') + result.path.pathname + '\n')
+          } else {
+            updateSpinnerText()
+          }
+          return
+        }
+
+        if (result.status === 'failed' || typeof result.content !== 'string') {
+          return undefined
+        }
+
+        await mkdir(outDir, { recursive: true })
+        await writeFile(outFile, result.content)
+
         if (options.verbose) {
-          log(toTime() + colours.gray('[-] cached: ') + result.path.pathname + '\n')
+          log(toTime() + toMS(result.duration) + dash + result.path.pathname + '\n')
         } else {
+          pageCount++
           updateSpinnerText()
         }
-        return
-      }
-
-      if (result.status === 'failed' || typeof result.content !== 'string') {
-        return undefined
-      }
-
-      await mkdir(outDir, { recursive: true })
-      await writeFile(outFile, result.content)
-
-      if (options.verbose) {
-        log(toTime() + toMS(result.duration) + dash + result.path.pathname + '\n')
-      } else {
-        pageCount++
-        updateSpinnerText()
-      }
-    })
+      })
+    }
 
     if (coralite.outputFiles) {
       const assetsJsDir = join(config.output, 'assets', 'js')

@@ -73,6 +73,16 @@ describe('CLI Integration Tests (coralite.js)', () => {
       assert.match(output, /-c, --clean/)
       assert.match(output, /-a, --assets/)
     })
+
+    test('coralite build --help displays build options', () => {
+      const output = runCli('build --help', { cwd: tmpDir }).toString()
+      assert.match(output, /Build site for production/)
+      assert.match(output, /-v, --verbose/)
+      assert.match(output, /-c, --clean/)
+      assert.match(output, /-a, --assets/)
+      assert.match(output, /-w, --workers/)
+      assert.match(output, /--no-incremental/)
+    })
   })
 
   describe('coralite init-agent', () => {

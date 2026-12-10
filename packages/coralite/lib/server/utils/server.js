@@ -5,6 +5,7 @@ import { parseHTML } from './parse.js'
 import { isCoraliteNode } from '../../shared/types.js'
 import { CoraliteError } from '../../shared/errors.js'
 import { createCoraliteTextNode, relinkChildren } from './dom.js'
+import { createLRUCache } from '../../shared/lru-cache.js'
 import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBooleanState, isFalsyBooleanAttributeValue, isFalsyAriaValue } from '../../shared/tags.js'
 
 /**
@@ -20,9 +21,10 @@ import { BOOLEAN_ATTRIBUTES, isAriaAttribute, isAriaBooleanState, resolveAriaBoo
 // avoid building a new full-code string key on every lookup. Script extraction
 // parses the same component script many times per build (findAndExtractScript +
 // extractComponentProperty x5), so this avoids re-hashing and re-allocating the
-// entire script for every cache hit.
-const astCacheWithLocations = new Map()
-const astCacheWithoutLocations = new Map()
+// entire script for every cache hit. Both caches are LRU-bounded so a build
+// with many distinct page scripts cannot retain every parsed AST.
+const astCacheWithLocations = createLRUCache({ maxEntries: 128 })
+const astCacheWithoutLocations = createLRUCache({ maxEntries: 128 })
 
 /**
  * Clears both internal AST caches (with and without locations).

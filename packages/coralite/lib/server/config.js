@@ -347,6 +347,9 @@ export function defineConfig (options, { onError } = {}) {
     if (options.build.manifestShards !== undefined && (!Number.isInteger(options.build.manifestShards) || options.build.manifestShards < 1)) {
       throw new CoraliteError('Config property "build.manifestShards" must be a positive integer')
     }
+    if (options.build.workers !== undefined && options.build.workers !== 'auto' && (typeof options.build.workers !== 'number' || options.build.workers <= 0)) {
+      throw new CoraliteError('Config property "build.workers" must be a positive number or "auto"')
+    }
   }
 
   if (options.i18n !== undefined) {
