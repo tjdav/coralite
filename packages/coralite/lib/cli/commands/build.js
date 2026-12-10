@@ -163,7 +163,8 @@ export async function buildCommand (config, options, logger = null) {
           app: coralite,
           config,
           projectRoot,
-          workerCount
+          workerCount,
+          incremental
         })
         pageCount += parallel.renderedPages
         for (const file of parallel.validFiles) {
