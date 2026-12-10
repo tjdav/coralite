@@ -110,7 +110,7 @@ program
   .option(
     '--model <model>',
     'OpenAI model to use for the HTTP API',
-    process.env.TABBY_MODEL || process.env.OPENAI_MODEL || 'qwen3.8-27b-exl3-4bpw'
+    process.env.TABBY_MODEL || process.env.OPENAI_MODEL || 'Qwen4-35B-A3B-EXL3-4.0bpw'
   )
   .option(
     '--agy-model <model>',
