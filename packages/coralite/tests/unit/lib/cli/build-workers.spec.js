@@ -187,6 +187,89 @@ describe('resolveWorkerTargets', () => {
   })
 })
 
+/**
+ * Runs two worker builds over the same project and asserts the second is incremental.
+ *
+ * @param {number} [manifestShards] - Manifest shard count for the project.
+ * @returns {Promise<void>}
+ */
+async function assertIncrementalWorkerRun (manifestShards) {
+  const root = await mkdtemp(join(tmpdir(), 'coralite-workers-inc-'))
+  const pagesDir = join(root, 'pages')
+  const componentsDir = join(root, 'components')
+  const outputDir = join(root, 'dist')
+  const cacheDir = join(root, '.coralite')
+  const buildConfig = manifestShards ? { manifestShards } : {}
+
+  const createApp = () => createCoralite({
+    components: componentsDir,
+    pages: pagesDir,
+    output: outputDir,
+    projectRoot: root,
+    cacheDir,
+    manifestShards,
+    mode: 'production'
+  })
+
+  try {
+    await mkdir(pagesDir, { recursive: true })
+    await mkdir(componentsDir, { recursive: true })
+    await writeFile(join(pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>')
+    await writeFile(join(pagesDir, '[id].html'), `<!DOCTYPE html>
+<html lang="en"><head><title>{{ id }}</title></head><body><h1>{{ id }}</h1></body></html>
+
+<script type="module">
+  export function paths () { return [{ id: 'a' }, { id: 'b' }] }
+  export function server ({ route }) { return { id: route.params.id } }
+</script>`)
+    await writeFile(join(root, 'coralite.config.js'), `export default {
+  output: ${JSON.stringify(outputDir)},
+  components: ${JSON.stringify(componentsDir)},
+  pages: ${JSON.stringify(pagesDir)},
+  build: ${JSON.stringify(buildConfig)}
+}
+`)
+
+    const first = await runParallelBuild({
+      app: await createApp(),
+      config: {
+        output: outputDir,
+        build: buildConfig
+      },
+      projectRoot: root,
+      workerCount: 2
+    })
+    assert.equal(first.renderedPages, 3)
+
+    const second = await runParallelBuild({
+      app: await createApp(),
+      config: {
+        output: outputDir,
+        build: buildConfig
+      },
+      projectRoot: root,
+      workerCount: 2
+    })
+    assert.equal(second.renderedPages, 0, 'unchanged pages should be skipped')
+    assert.ok(
+      second.validFiles.some(file => file.endsWith('index.html')),
+      'skipped outputs must stay in the valid-file set so cleanup does not delete them'
+    )
+
+    const manifestStore = createManifestStore({
+      cacheDir,
+      shards: manifestShards
+    })
+    const manifest = await manifestStore.load()
+    assert.equal(Object.keys(manifest.physical).length, 3, 'manifest entries must survive the merge')
+  } finally {
+    await rm(root, {
+      recursive: true,
+      force: true
+    })
+  }
+}
+
 describe('runParallelBuild', () => {
   it('runs onAfterBuild once in the parent and tracks its output files', async () => {
     const root = await mkdtemp(join(tmpdir(), 'coralite-workers-'))
@@ -271,75 +354,13 @@ export default {
   })
 
   it('skips unchanged pages on a second incremental run and preserves the manifest', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'coralite-workers-inc-'))
-    const pagesDir = join(root, 'pages')
-    const componentsDir = join(root, 'components')
-    const outputDir = join(root, 'dist')
-    const cacheDir = join(root, '.coralite')
-
-    const createApp = () => createCoralite({
-      components: componentsDir,
-      pages: pagesDir,
-      output: outputDir,
-      projectRoot: root,
-      cacheDir,
-      mode: 'production'
-    })
-
-    try {
-      await mkdir(pagesDir, { recursive: true })
-      await mkdir(componentsDir, { recursive: true })
-      await writeFile(join(pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>')
-      await writeFile(join(pagesDir, '[id].html'), `<!DOCTYPE html>
-<html lang="en"><head><title>{{ id }}</title></head><body><h1>{{ id }}</h1></body></html>
-
-<script type="module">
-  export function paths () { return [{ id: 'a' }, { id: 'b' }] }
-  export function server ({ route }) { return { id: route.params.id } }
-</script>`)
-      await writeFile(join(root, 'coralite.config.js'), `export default {
-  output: ${JSON.stringify(outputDir)},
-  components: ${JSON.stringify(componentsDir)},
-  pages: ${JSON.stringify(pagesDir)}
-}
-`)
-
-      const first = await runParallelBuild({
-        app: await createApp(),
-        config: {
-          output: outputDir,
-          build: {}
-        },
-        projectRoot: root,
-        workerCount: 2
-      })
-      assert.equal(first.renderedPages, 3)
-
-      const second = await runParallelBuild({
-        app: await createApp(),
-        config: {
-          output: outputDir,
-          build: {}
-        },
-        projectRoot: root,
-        workerCount: 2
-      })
-      assert.equal(second.renderedPages, 0, 'unchanged pages should be skipped')
-      assert.ok(
-        second.validFiles.some(file => file.endsWith('index.html')),
-        'skipped outputs must stay in the valid-file set so cleanup does not delete them'
-      )
-
-      const manifestStore = createManifestStore({ cacheDir })
-      const manifest = await manifestStore.load()
-      assert.equal(Object.keys(manifest.physical).length, 3, 'manifest entries must survive the merge')
-    } finally {
-      await rm(root, {
-        recursive: true,
-        force: true
-      })
-    }
+    await assertIncrementalWorkerRun()
   })
+
+  it('skips unchanged pages with a sharded manifest', async () => {
+    await assertIncrementalWorkerRun(4)
+  })
+
 
   it('does not skip when incremental builds are disabled', async () => {
     const root = await mkdtemp(join(tmpdir(), 'coralite-workers-noinc-'))

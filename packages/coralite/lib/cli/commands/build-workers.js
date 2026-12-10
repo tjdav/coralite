@@ -283,9 +283,10 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
 
   const pagesRoot = app.options?.path?.pages || config.pages
   const output = config.output
+  const manifestShards = app.options?.manifestShards ?? config.build?.manifestShards
   const manifestStore = createManifestStore({
     cacheDir: app.options?.cacheDir || path.join(projectRoot, '.coralite', 'build'),
-    shards: config.build?.manifestShards
+    shards: manifestShards
   })
   const previousManifest = incremental ? await manifestStore.load() : null
   let targetSets = []
@@ -306,7 +307,7 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
       }
       const workerStore = createManifestStore({
         cacheDir: paths[index].cacheDir,
-        shards: config.build?.manifestShards
+        shards: manifestShards
       })
       await workerStore.save(slice)
     }
@@ -328,7 +329,10 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
 
     const workerManifests = []
     for (const entry of paths) {
-      const store = createManifestStore({ cacheDir: entry.cacheDir })
+      const store = createManifestStore({
+        cacheDir: entry.cacheDir,
+        shards: manifestShards
+      })
       workerManifests.push(await store.load())
     }
     const merged = mergeManifests(workerManifests)
