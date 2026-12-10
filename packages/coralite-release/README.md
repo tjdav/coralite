@@ -123,7 +123,7 @@ This command generates a structured GitHub Release Post based on commits and tec
 - `-o, --output <file>`: Output file (defaults to `package/RELEASE_POST.md` and archived under `package/releases/v<version>.md`)
 - `--api-endpoint <url>`: OpenAI API endpoint (defaults to `$TABBY_API_ENDPOINT` or `http://127.0.0.1:5000/v1`)
 - `--api-key <key>`: OpenAI API key (defaults to `$TABBY_API_KEY`)
-- `--model <model>`: OpenAI model for the HTTP provider (defaults to `$TABBY_MODEL` or `qwen3.8-27b-exl3-4bpw`)
+- `--model <model>`: OpenAI model for the HTTP provider (defaults to `$TABBY_MODEL` or `Qwen4-35B-A3B-EXL3-4.0bpw`)
 - `--agy-model <model>`: agy model (defaults to `$AGY_MODEL` or `gemini-4-hydrogen-medium`)
 - `--max-tokens <num>`: Maximum tokens for generation (defaults to `16384`)
 - `--agy`: Use the `agy` CLI tool to generate the release post
