@@ -272,6 +272,13 @@ export async function createCoralite ({
     getTrackedOutputFiles () {
       return Array.from(trackedOutputFiles)
     },
+    runAfterBuildHooks (context = {}) {
+      return _triggerPluginHookLocal('onAfterBuild', {
+        results: Array.isArray(context.results) ? context.results : [],
+        error: context.error ?? null,
+        duration: typeof context.duration === 'number' ? context.duration : 0
+      })
+    },
     async writeFile (dest, content, writeOptions = {}) {
       if (!app.options.output) {
         throw new Error('app.writeFile requires "output" to be configured')

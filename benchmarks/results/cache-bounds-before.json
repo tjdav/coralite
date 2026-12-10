@@ -1,0 +1,37 @@
+{
+  "taskId": "cache-bounds-before",
+  "phase": "before",
+  "commit": "7eb00a86",
+  "source": {
+    "suiteHash": "a1aec6b3b2c8",
+    "dirty": true,
+    "dirtyEntries": 6
+  },
+  "runAt": "2026-12-09T19:15:26.109Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-44-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "build-memory": {
+      "rows250000": {
+        "rows": 250000,
+        "heapCapMb": 2048,
+        "concurrency": "default",
+        "runs": 1,
+        "oomRuns": 0,
+        "wallMs": 56528,
+        "renderedPages": 250001,
+        "peakRssMb": 1516.2,
+        "peakHeapUsedMb": 1180.6,
+        "afterBuildHeapMb": 917.2,
+        "afterGcHeapMb": 34.2,
+        "manifestMB": 51.2,
+        "externalMb": 60.6,
+        "arrayBuffersMb": 58.2
+      }
+    }
+  }
+}

@@ -36,6 +36,7 @@ import { getHtmlFile } from './utils/html.js'
 import { extractScriptStylesheets, clearScriptStylesheetCache } from './utils/dependency-stylesheets.js'
 import { parseHTML, getTokensFromString, hasIgnoreAttribute } from './utils/parse.js'
 import { extractPageScript, createIgnoredSlotsResolver } from './parser/html.js'
+import { createLRUCache } from '../shared/lru-cache.js'
 import {
   findHeadAndBody,
   injectExternalStyles,
@@ -281,6 +282,7 @@ export function createRenderer ({
   const outputFiles = {}
   const sriDigestCache = new Map()
   const inFlightCss = new Map()
+  const parsedTemplateCache = createLRUCache({ maxEntries: 32 })
   let activeBuilds = 0
   /** @type {any} */
   let globalScriptResult = null
@@ -1577,7 +1579,7 @@ export function createRenderer ({
       pageItem.content = content
 
       let elements
-      const cachedTemplate = pageItem._parsedTemplate
+      const cachedTemplate = parsedTemplateCache.get(pageItem.path.pathname)
       if (cachedTemplate && cachedTemplate.content === content) {
         const nodeMap = new Map()
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
@@ -1589,23 +1591,22 @@ export function createRenderer ({
         }
       } else {
         elements = parseHTML(content, normalizedOptions.ignoreByAttribute, normalizedOptions.skipRenderByAttribute, handleError)
+        extractPageScript(elements, {
+          filePath: pageItem.path.pathname,
+          rawContent: content,
+          getIgnoredSlots: createIgnoredSlotsResolver(app.components)
+        })
         const nodeMap = new Map()
         const pristineRoot = cloneNode(nodeMap, elements.root, null)
         const cloneList = (list) => (list || []).map(node => nodeMap.get(node) || cloneNode(nodeMap, node, null))
-        pageItem._parsedTemplate = {
+        parsedTemplateCache.set(pageItem.path.pathname, {
           content,
           root: pristineRoot,
           customElements: cloneList(elements.customElements),
           tempElements: cloneList(elements.tempElements),
           skipRenderElements: cloneList(elements.skipRenderElements)
-        }
+        })
       }
-
-      extractPageScript(elements, {
-        filePath: pageItem.path.pathname,
-        rawContent: content,
-        getIgnoredSlots: createIgnoredSlotsResolver(app.components)
-      })
 
       pageContext = {
         ...originalDocument.page,
@@ -1751,7 +1752,10 @@ export function createRenderer ({
     if (pageContext) {
       pageContext.route = routeObj
       if (pageContext.url) {
-        pageContext.url.pathname = routeObj.path
+        pageContext.url = {
+          ...pageContext.url,
+          pathname: routeObj.path
+        }
       }
     }
     if (activePageState && activePageState.page) {
@@ -1762,7 +1766,10 @@ export function createRenderer ({
       }
       activePageState.page.route = routeObj
       if (activePageState.page.url) {
-        activePageState.page.url.pathname = routeObj.path
+        activePageState.page.url = {
+          ...activePageState.page.url,
+          pathname: routeObj.path
+        }
       }
     }
     if (mappedComponent) {
@@ -4547,12 +4554,14 @@ export function createRenderer ({
         externalSignal.removeEventListener('abort', externalAbortHandler)
       }
       const duration = performance.now() - startTime
-      await hooks.trigger('onAfterBuild', {
-        results: results.filter(Boolean),
-        error: buildError,
-        duration,
-        app
-      })
+      if (buildOptions?.skipAfterBuildHooks !== true) {
+        await hooks.trigger('onAfterBuild', {
+          results: results.filter(Boolean),
+          error: buildError,
+          duration,
+          app
+        })
+      }
       renderQueues.delete(buildId)
       sealedQueues.delete(buildId)
       // Clean up local arrays to help GC
@@ -4572,6 +4581,7 @@ export function createRenderer ({
     siteWideBundlePromise = null
     sriDigestCache.clear()
     inFlightCss.clear()
+    parsedTemplateCache.clear()
     clearASTCache()
     clearScriptStylesheetCache()
 

@@ -208,6 +208,7 @@ async function main () {
     .option('-v, --verbose', 'Enable verbose logging output')
     .option('-c, --clean', 'Clear the output directory before building')
     .option('-a, --assets <mapping...>', 'Static assets to copy during build. Format: pkg:path:dest or src:dest')
+    .option('-w, --workers <count>', 'Render pages across worker threads (positive integer or "auto")')
     .option('--no-incremental', 'Disable change detection optimization and rebuild all pages and components')
     .action(async (options, cmd) => {
       const loadedConfig = await loadConfig(process.cwd())

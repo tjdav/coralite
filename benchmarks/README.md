@@ -13,7 +13,7 @@ Fast local checks (~30–60s) for regressions during development. Runs the survi
 - **`07-build-performance`** — cold, warm and one-record-change production builds of a synthetic `paths()` site, including `server()` call counts and manifest size. Explicit `--suite=build-performance` only; it is not part of `all`.
 - **`08-manifest-store`** — load/save cost of legacy pretty-printed, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 - **`09-locale-chunks`** — warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
-- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>` and optionally `--concurrency=<n>`; explicit suite only.
+- **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>`, optionally `--concurrency=<n>`, and `--workers=<n>` to measure the worker pool (worker scenarios record `rssBudgetMb` and `withinRssBudget` against a 2048 MB process RSS budget); explicit suite only.
 
 Run only the payload suite:
 
@@ -117,6 +117,7 @@ Recorded build-memory results (2026-12-08/09, 24-core AMD Ryzen 9 5900X):
 
 Notes:
 
+- The parsed-template and AST caches are LRU-bounded. At 250,000 pages the pre-GC heap at the end of the build dropped from ~917 MB to ~255 MB, while peak RSS (1516 → 1513 MB) and wall time (56.5 → 55.6 s) were unchanged.
 - The 250,000-page build first failed with `RangeError: Maximum call stack size exceeded` because all page render tasks were spread into an array; that is fixed and the build now completes.
 - Peak memory is dominated by not-yet-collected garbage: only ~24-35 MB survives a GC at 100K-250K pages. Tightening the heap cap lowers the peak without slowing the build, so the cap is the main lever.
 - Lowering page concurrency from the default to 2 did not lower the peak.

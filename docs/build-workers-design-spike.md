@@ -1,10 +1,20 @@
 # Build workers (`build.workers`) — design spike
 
-Status: **blocked as proposed**. This document records why a `p-limit`-to-worker-pool swap is not a viable change for Coralite 1.5.0, and what would be required instead. It is the resolution artifact for Issue 2 of the build-performance report.
+Status: **resolved by full-build-per-worker isolation**. This document records why a `p-limit`-to-worker-pool swap is not a viable change for Coralite 1.5.0, and it now also records the design that shipped instead. It is the resolution artifact for Issue 2 of the build-performance report.
 
 ## The proposal
 
 Add `build.workers` to `defineConfig`, thread it through `lib/cli/commands/build.js`, `lib/server/create.js` and `CoraliteBuildOptions`, and replace the single-process limiter at `packages/coralite/lib/server/renderer.js:4183-4190` with a `worker_threads` pool. Acceptance: on a 24-core machine a cold build of thousands of pages is faster than `build.concurrency: 24`, with identical output bytes.
+
+## Resolution (implemented)
+
+`build.workers` (number or `"auto"`, default `1`) is implemented in `lib/cli/commands/build-workers.js` and `lib/cli/build-worker.js` without moving `_renderSinglePage` into workers. Each worker thread:
+
+- reloads the project config in its own isolate (`loadConfig(projectRoot)`) and calls `createCoralite()` afresh, so no live context crosses the thread boundary (Finding 1);
+- renders a disjoint slice of the build from an empty manifest: dynamic outputs are stride-split by `dynamicPaths`, static page files are owned by exactly one worker, and assets are written by worker 0 only;
+- runs the complete build lifecycle except `onAfterBuild`, so `paths()`, `server()` and hooks such as `onBeforeBuild` run once per worker (Finding 3). The main thread merges the manifests and then runs `onAfterBuild` once with the complete output.
+
+The main thread merges the per-worker manifests with `mergeManifests` after the workers exit. The design is validated by full-dist byte equality across worker counts, not just in-memory content. `worker_threads` share one address space, so the memory budget is process RSS and each worker's heap cap is derived from it. Worker mode always performs a full render; it targets cold, CPU-bound builds.
 
 Facts that still hold:
 
@@ -71,4 +81,4 @@ Any attempt must be gated by:
 
 ## Conclusion
 
-The *worker-pool-around-`_renderSinglePage`* design is blocked by architecture. Issue 2 itself should be reopened as a bounded process-sharding prototype. No framework code was changed for it.
+The *worker-pool-around-`_renderSinglePage`* design is blocked by architecture. The shipped design instead runs a complete isolated build per worker and merges manifests in the parent, which sidesteps Findings 1-3 at the cost of re-discovering pages and re-running per-worker hooks. Full-dist byte equality across worker counts is the acceptance gate.
