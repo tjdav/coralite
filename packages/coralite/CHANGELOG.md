@@ -1,5 +1,144 @@
 # Changelog
 
+## v1.7.0
+
+> Comparing `coralite-v1.6.1` to `HEAD`
+
+**Summary:** 94 commits, 11 pull requests
+
+### ✨ Features
+
+- flag circular getter dependencies (validator) ([99c59b8](https://github.com/tjdav/coralite/commit/99c59b8fe3881ed77a7a888480060d11d931cf89))
+- seed worker builds from the previous manifest (cli) ([716c9ab](https://github.com/tjdav/coralite/commit/716c9ab8cf7e563384fffdcedea2bfbd07b0827e))
+- expose --workers on the build command (cli) ([060f309](https://github.com/tjdav/coralite/commit/060f309e4e7624ee181316cd3e43e33509cf700b))
+- add an opt-in worker pool for large production builds (cli) ([4d9b1a6](https://github.com/tjdav/coralite/commit/4d9b1a61f8f6998c18db5a46f2b0c9e66dad6fa5))
+- merge manifests from parallel builds (renderer) ([8b3c9e1](https://github.com/tjdav/coralite/commit/8b3c9e15392ae662b7ce23f7165adff01c989254))
+- add noInline mode for Manifest V3 extension pages (csp) ([6394ee4](https://github.com/tjdav/coralite/commit/6394ee4cabd737312ea357f94136fa1f4c716dff))
+
+### 🐛 Bug Fixes
+
+- include parent hook outputs in worker valid files (cli) ([5635e0a](https://github.com/tjdav/coralite/commit/5635e0a307063f3488b2537aca8fca435aee8125))
+- scope page token markers deterministically (renderer) ([9da8d45](https://github.com/tjdav/coralite/commit/9da8d454ecf33dbc121d78f24cf0efa9f2272a1e))
+- restrict worker stale-output cleanup to page outputs (cli) ([fd47671](https://github.com/tjdav/coralite/commit/fd47671fd84778a5b66a2dfc9a491d22d0384020))
+- preserve storeHash when merging worker manifests (manifest) ([a33b87f](https://github.com/tjdav/coralite/commit/a33b87f78b920ae1714f1eef47e04bd6ffc7083f))
+- report and latch circular getter dependencies (component) ([c2fd27a](https://github.com/tjdav/coralite/commit/c2fd27a78e824cc227baf7b1b12d909093c290e0))
+- notify all-keys subscribers about keys created later (store) ([7623a52](https://github.com/tjdav/coralite/commit/7623a5253056d4c662d0c3a74a5cfe62b36a5020))
+- invalidate incremental pages when store defaults change (renderer) ([4df7c29](https://github.com/tjdav/coralite/commit/4df7c298a87071a321be964d6169ee6a3781a525))
+- forward preserveTestId and suppressValidationWarnings (config) ([6b2e552](https://github.com/tjdav/coralite/commit/6b2e55215898ac5de3f4e43205e7ca1927cdaa2c))
+- forward store option through createCoralite and CLI (config) ([7d9a727](https://github.com/tjdav/coralite/commit/7d9a7274216a30ace60e15de5854bc13a38c7643))
+- read worker manifests with the configured shard count (cli) ([2e79086](https://github.com/tjdav/coralite/commit/2e790868fb2dee356d209301c0c0e8016312e50b))
+- keep skipped worker outputs in the valid file set (cli) ([120b04a](https://github.com/tjdav/coralite/commit/120b04adec3fc71cf9359717031fdf992af5c045))
+- preserve the testing mocks hash when merging (manifest) ([4a749f4](https://github.com/tjdav/coralite/commit/4a749f40bbf7b94e496a963e6acb2cc0a86a524a))
+- run onAfterBuild once after parallel builds (cli) ([ed58958](https://github.com/tjdav/coralite/commit/ed589589a5f33ab8f3c1bddf89e81cf067b0659a))
+- harden worker partitioning and memory limits (cli) ([26c4c3f](https://github.com/tjdav/coralite/commit/26c4c3f49f713f25eadbd715d0770bf0ed174cb3))
+- isolate page url per rendered output (renderer) ([9c434c2](https://github.com/tjdav/coralite/commit/9c434c2ded402f83ced45822dd0b82e5e9d0ac20))
+- extract page controller before caching parsed templates (renderer) ([80441a0](https://github.com/tjdav/coralite/commit/80441a09386c2ef4124a86ff693cf73c9695085a))
+- push page tasks individually instead of spreading (renderer) ([7161477](https://github.com/tjdav/coralite/commit/7161477e4e894ea8e1e6f56fcf55cd1441e884b1))
+- propagate reconcile and listStrategy to the build pipeline (config) ([36e9a14](https://github.com/tjdav/coralite/commit/36e9a14d396a57add3b23bed35890f9422b850de))
+- keep iterating a snapshot of the item list during render (lists) ([b01861a](https://github.com/tjdav/coralite/commit/b01861a470567d0c93d574f3c12969b436640fd4))
+- use the refs accessor in the table fixture (lists) ([35ee183](https://github.com/tjdav/coralite/commit/35ee18349e3802eab122783fd18b84b496c99ca4))
+- mount the table fixture and correct the virtual auto docs (lists) ([a6f7c63](https://github.com/tjdav/coralite/commit/a6f7c637b718af5f28628c3db7e8c4cfd2f25e1f))
+- propagate compilerOptimizations from config to the build (compiler) ([fb1f6b9](https://github.com/tjdav/coralite/commit/fb1f6b9579a948e3c33068a7119f35d30ebfe08e))
+- return written style files from buildStyles (cli) ([3727b84](https://github.com/tjdav/coralite/commit/3727b8419afef587d6bb444d149ce272ab2f99ac))
+- rethrow non-parse imperative transform failures (server) ([420a2e9](https://github.com/tjdav/coralite/commit/420a2e9418ed2f7891b9ce0d0a89cdfc3d2726bc))
+- handle missing script result and drop dead render state (renderer) ([640d985](https://github.com/tjdav/coralite/commit/640d985e15aaf1428e33ee64085a6609f8a8d652))
+- adopt incoming outlet slots and invalidate empty slot caches (router) ([5e839d5](https://github.com/tjdav/coralite/commit/5e839d57a957c65812dc3c9b261011e14c7c29ac))
+- refresh page config on navigation (router) ([9f73b21](https://github.com/tjdav/coralite/commit/9f73b21568f523abc73f8ee25456dde52ad9924a))
+- cover ENOSPC handling and complete watcher ignores (cli) ([750965e](https://github.com/tjdav/coralite/commit/750965e9f96df22cb364ddaf54e6778fc39bb71c))
+- initialize form internals from the effective state (component) ([350c0df](https://github.com/tjdav/coralite/commit/350c0df93c3c609b9bc13b8f81b52653f978e4de))
+- keep internal state keys when merging page state (component) ([b7b24c6](https://github.com/tjdav/coralite/commit/b7b24c6ad5dfe3fc5af13caf80d34fc150c788e9))
+- restore inline script hashes and import maps for externalScripts (renderer) ([51e05ee](https://github.com/tjdav/coralite/commit/51e05eef66d34ee5d6935c9d389a04f303564641))
+- let explicit attributes override shared page state (component) ([7d9eb46](https://github.com/tjdav/coralite/commit/7d9eb46d8371051be489e87f32a1423384570964))
+- handle ENOSPC watcher limit in dev server (cli) ([ac18d7d](https://github.com/tjdav/coralite/commit/ac18d7d493439ad258fc2de5f4fe4ef098176ab6))
+- preserve live outlet slot and harden slot reconciliation (router) ([766ef30](https://github.com/tjdav/coralite/commit/766ef307481ec4e3dd89c67692dd044ee2ce9b04))
+
+### ⚡ Performance Improvements
+
+- measure worker builds in the build-memory suite (bench) ([a4a34e8](https://github.com/tjdav/coralite/commit/a4a34e888eb97bb44900f644432674fbced3e346))
+- bound parsed-template and AST caches (renderer) ([abb1cf8](https://github.com/tjdav/coralite/commit/abb1cf85e97dd23833745c2b0102df210a1e3e13))
+- expose build-memory concurrency and heap cap (bench) ([dc67d05](https://github.com/tjdav/coralite/commit/dc67d0546af73e020fd7ce414eaf1a8da8b4208d))
+- add a build-memory suite with heap-capped child builds (bench) ([692e7a3](https://github.com/tjdav/coralite/commit/692e7a3ffdf11ac45da67012a57af106bd3acfd4))
+- append bulk list updates instead of replacing children (lists) ([26e2a5c](https://github.com/tjdav/coralite/commit/26e2a5c5f2813a4d9a88e125a2afcebb4f543ef0))
+- refresh benchmark records and record the compilerOptimizations A/B (bench) ([a2809ff](https://github.com/tjdav/coralite/commit/a2809fffb1f64ce42b60a8e6206d9bc5b6a38b3d))
+
+### 📚 Documentation
+
+- remove stale v1.7.0 release notes (release) ([4c23fd8](https://github.com/tjdav/coralite/commit/4c23fd85570fcf05c29f6006b0b116f691704e9f))
+- record the lists-store suite output (bench) ([26d1ac5](https://github.com/tjdav/coralite/commit/26d1ac54e143e94634b1b8f6b9df20e51758a3f7))
+- add coralite 1.7.0 release notes (release) ([488df21](https://github.com/tjdav/coralite/commit/488df21feaa7744cb596b0b1e59ce6ac35c2a4da))
+- generalize noInline messaging beyond Manifest V3 (csp) ([292d200](https://github.com/tjdav/coralite/commit/292d20057f2e1dc1ebf55f584704322e89950844))
+- update release changelog timeline [skip ci] (website) ([ac837b9](https://github.com/tjdav/coralite/commit/ac837b9508c8d2c72bdaea8adba3e5565d566ea7))
+
+### ♻️ Code Refactoring
+
+- type the single outlet slot resolver (router) ([31adc07](https://github.com/tjdav/coralite/commit/31adc07c83a1503e40c752267c9374af7f8b3674))
+- share getter context creation across sync and async getters (component) ([e8dc5ef](https://github.com/tjdav/coralite/commit/e8dc5efa7ea58360e007afd4c9391f34562cba4a))
+- share the synchronous getter computation (component) ([ec0990d](https://github.com/tjdav/coralite/commit/ec0990d07c8bda28893e8d3ba0671334036a2be6))
+- share recognized export selection between evaluators (compiler) ([ec99d13](https://github.com/tjdav/coralite/commit/ec99d1330425cd117590fb51b86edec87e2d1531))
+- share the evaluation context between build modes (compiler) ([23ccd1f](https://github.com/tjdav/coralite/commit/23ccd1f31a371e906fd9e0f15cf415197a98d046))
+- share the server() return-shape analysis (validator) ([d9fa679](https://github.com/tjdav/coralite/commit/d9fa6793ccdc1cc5a603b1bf54bce682752e1b2c))
+- share the isomorphic context proxy (renderer) ([9d8a6fe](https://github.com/tjdav/coralite/commit/9d8a6fef76344b2cebf3a055dbaa8ff3f028590d))
+- share collection handler error reporting (validator) ([728b46d](https://github.com/tjdav/coralite/commit/728b46da94ab469831f60a8002d5648f3d86240b))
+- share reactive error reporting and ref resolution (component) ([f276de6](https://github.com/tjdav/coralite/commit/f276de6286dbfd1a97a34da1b02a5c0ddfd85b82))
+- share the customElements.define detection walk (validator) ([0e3b7f7](https://github.com/tjdav/coralite/commit/0e3b7f75565e5dc9f148a11c1b5762066b912bc0))
+- reuse the shared property key helper in fixers (validator) ([11d9d39](https://github.com/tjdav/coralite/commit/11d9d3993bd13e881bd17bc6729d14f4e83d7d43))
+- extract the repeated E105 attributes diagnostic (validator) ([a730c8b](https://github.com/tjdav/coralite/commit/a730c8be232c75f1ef2b464fc97c4983e2d63c21))
+- share evaluation error normalization (test) ([264a337](https://github.com/tjdav/coralite/commit/264a33765d6f427956568bdc1a9c032822fdfc4b))
+- dedupe dev server fixtures, styles and page-cache helpers (cli) ([994437d](https://github.com/tjdav/coralite/commit/994437d1327887e5d4f0f47e7b8da93ea8d125ca))
+- share target path resolution (cli) ([49b1095](https://github.com/tjdav/coralite/commit/49b1095ae04006b58e7f3c86331b6fef5ce58e3e))
+- share the HTML file walker and CSS error reporting (renderer) ([051048f](https://github.com/tjdav/coralite/commit/051048fc0d37573a613b9322887e5594a789aafa))
+- dedupe event target methods and node preparation (renderer) ([6cfacc3](https://github.com/tjdav/coralite/commit/6cfacc3f8676e16307758d9a77d0c0941ad8556c))
+- dedupe attribute, component, and stylesheet helpers (renderer) ([826684e](https://github.com/tjdav/coralite/commit/826684e1a66f5185df438e9e554ed605be5671ca))
+- remove unused exports and empty parser handler (server) ([bb90c8f](https://github.com/tjdav/coralite/commit/bb90c8ffb44fa88ce460a655e17841699af972eb))
+- remove dead branches and correct stale slot docs (component) ([b5d9114](https://github.com/tjdav/coralite/commit/b5d9114baf21dabe5a200f4b29c3a063b768e4db))
+- remove unreachable P301 checks from plugin object validation (validator) ([8e7524c](https://github.com/tjdav/coralite/commit/8e7524c35a0c6ed144ae07a0d2a61ee5b5510654))
+- match diagnostic error codes exactly (shared) ([74f1ab5](https://github.com/tjdav/coralite/commit/74f1ab515a051fee31e4b15cb193d5a3d12079ef))
+
+### ✅ Tests
+
+- cover circular getter diagnostics and latching (component) ([0e2962c](https://github.com/tjdav/coralite/commit/0e2962c4b41035bbdce239d1c96c83711b860e5b))
+- exercise the packaged store runtime in the smoke test (coralite) ([1b4c5ed](https://github.com/tjdav/coralite/commit/1b4c5ed34c15050bd4b3ff21b758cb0d59f98b91))
+- guard esbuild entries against runtime resolution (coralite) ([43282fd](https://github.com/tjdav/coralite/commit/43282fd450edf62c738a527b08e5a65b48c718b1))
+- cover incremental worker builds (cli) ([c94dda4](https://github.com/tjdav/coralite/commit/c94dda472913cf158563906b5a6d7ab6d37ed400))
+- pin multi-marker slot refresh (hydration) ([9796553](https://github.com/tjdav/coralite/commit/9796553e86034a673217509406761c4fd520cf76))
+- pin store semantics and add a lists-store benchmark suite (lists) ([edd009d](https://github.com/tjdav/coralite/commit/edd009dd8a3734a22bd538173130047079d4e7ed))
+
+### 📦 Build System
+
+- emit the store runtime and share modules across bundles (coralite) ([477dd62](https://github.com/tjdav/coralite/commit/477dd62e96c90acbdfe3179873201bb572fc6353))
+
+### 🔨 Other Changes
+
+- Merge pull request #333 from tjdav/perf/build-workers-v2 ([#333](https://github.com/tjdav/coralite/pull/333)) ([f25d483](https://github.com/tjdav/coralite/commit/f25d483aa5b44e3ede0c709442c90be4424d7c3a))
+- Revert "release(coralite): version 1.7.0" ([55e7c00](https://github.com/tjdav/coralite/commit/55e7c008e3f7c3a0e515e398144cd0b0c4ceb63b))
+- Merge remote-tracking branch 'origin/main' into refactor/client-dedupe ([17f7b0e](https://github.com/tjdav/coralite/commit/17f7b0e1ddfad1979eb87ab88fdf5348a6afeb29))
+- Merge pull request #324 from tjdav/refactor/script-pipeline-dedupe ([#324](https://github.com/tjdav/coralite/pull/324)) ([2816290](https://github.com/tjdav/coralite/commit/281629068fed470b4321e4527284aadf877a7679))
+- Merge pull request #322 from tjdav/refactor/validator-dedupe ([#322](https://github.com/tjdav/coralite/pull/322)) ([fb5a0e6](https://github.com/tjdav/coralite/commit/fb5a0e643f3e10cc9deb84049d46fd5bee4501e1))
+- Merge pull request #321 from tjdav/refactor/cli-dedupe ([#321](https://github.com/tjdav/coralite/pull/321)) ([61548f1](https://github.com/tjdav/coralite/commit/61548f1db1c50c12257dcf4ef05db21c54f671f5))
+- Merge pull request #320 from tjdav/refactor/server-utils-dedupe ([#320](https://github.com/tjdav/coralite/pull/320)) ([1cf3051](https://github.com/tjdav/coralite/commit/1cf3051c725342d0131e73f3b860faf8e3a605b3))
+- release(coralite): version 1.7.0 ([96c9f64](https://github.com/tjdav/coralite/commit/96c9f64ef553a17d9d83d725d3361e02969e6ea0))
+- Merge pull request #318 from tjdav/docs/release-coralite-1-7-0 ([#318](https://github.com/tjdav/coralite/pull/318)) ([0071c0c](https://github.com/tjdav/coralite/commit/0071c0cdebac874dc8e80afe94c944e34d555038))
+- Merge pull request #317 from tjdav/fix/cli-watch-hardening ([#317](https://github.com/tjdav/coralite/pull/317)) ([53a8535](https://github.com/tjdav/coralite/commit/53a85350b792440419417d8c006fa6ca092453e8))
+- Merge pull request #316 from tjdav/fix/router-slot-hardening ([#316](https://github.com/tjdav/coralite/pull/316)) ([648b404](https://github.com/tjdav/coralite/commit/648b40401ed01aa6d68f4b7bb21d50e544adfb60))
+- Merge pull request #315 from tjdav/fix/router-page-state-refresh ([#315](https://github.com/tjdav/coralite/pull/315)) ([ffa55bc](https://github.com/tjdav/coralite/commit/ffa55bc3653e19c050ba895ffa10d0a590a2b625))
+- Merge pull request #314 from tjdav/fix/component-form-state-init ([#314](https://github.com/tjdav/coralite/pull/314)) ([ad2602b](https://github.com/tjdav/coralite/commit/ad2602b6b8b9664f8d41dcd5662197b238fdee8b))
+- Merge pull request #313 from tjdav/fix/component-page-state-keys ([#313](https://github.com/tjdav/coralite/pull/313)) ([48c25de](https://github.com/tjdav/coralite/commit/48c25de9be0f05b76bea4044627ed87d0ad1b8f0))
+
+### 🔗 Pull Requests
+
+- [#313](https://github.com/tjdav/coralite/pull/313)
+- [#314](https://github.com/tjdav/coralite/pull/314)
+- [#315](https://github.com/tjdav/coralite/pull/315)
+- [#316](https://github.com/tjdav/coralite/pull/316)
+- [#317](https://github.com/tjdav/coralite/pull/317)
+- [#318](https://github.com/tjdav/coralite/pull/318)
+- [#320](https://github.com/tjdav/coralite/pull/320)
+- [#321](https://github.com/tjdav/coralite/pull/321)
+- [#322](https://github.com/tjdav/coralite/pull/322)
+- [#324](https://github.com/tjdav/coralite/pull/324)
+- [#333](https://github.com/tjdav/coralite/pull/333)
+
+
 ## v1.6.1
 
 > Comparing `coralite-v1.6.0` to `HEAD`
