@@ -663,4 +663,68 @@ export default {
     })
   })
 
+  describe('configuration loading', () => {
+    test('fails check when coralite.config.js throws during evaluation', () => {
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `throw new Error('config boom')\n`)
+      mkdirSync(join(tmpDir, 'components'), { recursive: true })
+      writeFileSync(join(tmpDir, 'components', 'ok-card.html'), '<template id="ok-card"><div>ok</div></template>')
+
+      assert.throws(() => {
+        runCli('check --no-interactive', {
+          cwd: tmpDir,
+          stdio: 'pipe'
+        })
+      }, (err) => {
+        assert.notStrictEqual(err.status, 0)
+        const stderr = err.stderr.toString()
+        assert.match(stderr, /config boom/)
+        assert.match(stderr, /coralite\.config\.js/)
+        return true
+      })
+    })
+
+    test('fails build when coralite.config.js throws during evaluation', () => {
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `throw new Error('config boom')\n`)
+      mkdirSync(join(tmpDir, 'components'), { recursive: true })
+      mkdirSync(join(tmpDir, 'pages'), { recursive: true })
+      writeFileSync(join(tmpDir, 'pages', 'index.html'), '<!DOCTYPE html><html><body>ok</body></html>')
+
+      assert.throws(() => {
+        runCli('build', {
+          cwd: tmpDir,
+          stdio: 'pipe'
+        })
+      }, (err) => {
+        assert.notStrictEqual(err.status, 0)
+        const stderr = err.stderr.toString()
+        assert.match(stderr, /config boom/)
+        assert.match(stderr, /coralite\.config\.js/)
+        return true
+      })
+    })
+
+    test('does not evaluate coralite.config.js for diagnostics', () => {
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `throw new Error('config boom')\n`)
+
+      const output = runCli('diagnostics --format json', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+      const report = JSON.parse(output)
+      assert.equal(report.total, 55)
+    })
+
+    test('uses config paths for check', () => {
+      mkdirSync(join(tmpDir, 'custom-components'), { recursive: true })
+      writeFileSync(join(tmpDir, 'custom-components', 'ok-card.html'), '<template id="ok-card"><div>ok</div></template>')
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `export default { components: 'custom-components', pages: 'custom-pages', output: 'dist' }\n`)
+
+      const output = runCli('check --no-interactive', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+      assert.match(output, /ok-card/)
+    })
+  })
+
 })

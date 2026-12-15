@@ -3,13 +3,13 @@
 import { spawn } from 'node:child_process'
 import { Command } from 'commander'
 import kleur from 'kleur'
-import { pathToFileURL, fileURLToPath } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { join, resolve, relative } from 'node:path'
 import { existsSync, mkdirSync, statSync, readdirSync } from 'node:fs'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import pkg from '../package.json' with { type: 'json' }
 import { normalizeErrorCodes, matchesErrorCode, DIAGNOSTIC_CATALOG } from '#lib'
-import loadConfig from '#lib/cli/load-config.js'
+import { createConfigLoader } from '#lib/cli/load-config.js'
 import server from '#lib/cli/server.js'
 import { buildCommand } from '#lib/cli/commands/build.js'
 import { parseAssetMapping, mergeAssets } from '#lib/cli/assets.js'
@@ -71,21 +71,23 @@ async function main () {
     .description('HTML modules static site generator CLI tool')
     .version(pkg.version)
 
-  const configPath = pathToFileURL(join(process.cwd(), 'coralite.config.js'))
-  let config
+  const configLoader = createConfigLoader({ cwd: process.cwd() })
 
-  if (existsSync(configPath)) {
+  async function getConfigOrExit ({ required = false } = {}) {
     try {
-      const data = await import(configPath.href)
-      if (data.default) {
-        config = data.default
+      const loadedConfig = await configLoader.getConfig()
+      if (!loadedConfig && required) {
+        process.stderr.write(kleur.red().bold('ERROR: ') + `Configuration file not found: ${join(process.cwd(), 'coralite.config.js')}\n`)
+        process.exit(1)
       }
-    } catch {
-    // Config import error fallback
+      return loadedConfig
+    } catch (error) {
+      process.stderr.write(kleur.red().bold('ERROR: ') + (error?.message || String(error)) + '\n')
+      process.exit(1)
     }
   }
 
-  function resolvePath (explicitPath, configProp, defaultCandidates) {
+  function resolvePath (config, explicitPath, configProp, defaultCandidates) {
     if (explicitPath) {
       return explicitPath
     }
@@ -144,10 +146,7 @@ async function main () {
     .option('-a, --assets <mapping...>', 'Static assets to copy during build. Format: pkg:path:dest or src:dest')
     .option('--no-incremental', 'Disable change detection optimization and rebuild all pages and components')
     .action(async (options, cmd) => {
-      const loadedConfig = await loadConfig(process.cwd())
-      if (!loadedConfig) {
-        process.exit(1)
-      }
+      const loadedConfig = await getConfigOrExit({ required: true })
 
       options.incrementalSource = cmd.getOptionValueSource('incremental')
 
@@ -177,10 +176,7 @@ async function main () {
     .option('-a, --assets <mapping...>', 'Static assets to copy during build. Format: pkg:path:dest or src:dest')
     .option('--no-incremental', 'Disable change detection optimization and rebuild all pages and components')
     .action(async (options, cmd) => {
-      const loadedConfig = await loadConfig(process.cwd())
-      if (!loadedConfig) {
-        process.exit(1)
-      }
+      const loadedConfig = await getConfigOrExit({ required: true })
 
       options.incrementalSource = cmd.getOptionValueSource('incremental')
 
@@ -211,10 +207,7 @@ async function main () {
     .option('-w, --workers <count>', 'Render pages across worker threads (positive integer or "auto")')
     .option('--no-incremental', 'Disable change detection optimization and rebuild all pages and components')
     .action(async (options, cmd) => {
-      const loadedConfig = await loadConfig(process.cwd())
-      if (!loadedConfig) {
-        process.exit(1)
-      }
+      const loadedConfig = await getConfigOrExit({ required: true })
 
       options.incrementalSource = cmd.getOptionValueSource('incremental')
 
@@ -254,6 +247,8 @@ async function main () {
     .option('-i, --interactive', 'Run in interactive prompt mode', false)
     .option('--no-interactive', 'Force non-interactive execution')
     .action(async (options, cmd) => {
+      const config = await getConfigOrExit()
+
       if (options.types === false && options.typesOnly) {
         process.stderr.write(kleur.red().bold('ERROR: ') + 'Flags --no-types and --types-only are mutually exclusive.\n')
         process.exit(1)
@@ -323,9 +318,9 @@ async function main () {
         }
       }
 
-      let compDir = resolvePath(compOpt, 'components', ['src/components', 'tests/fixtures/components'])
-      const pluginTarget = resolvePath(pluginOpt, 'plugins', ['src/plugins', 'tests/fixtures/plugins'])
-      const pageDir = resolvePath(pageOpt, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages'])
+      let compDir = resolvePath(config, compOpt, 'components', ['src/components', 'tests/fixtures/components'])
+      const pluginTarget = resolvePath(config, pluginOpt, 'plugins', ['src/plugins', 'tests/fixtures/plugins'])
+      const pageDir = resolvePath(config, pageOpt, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages'])
 
       if (!compDir && !pluginTarget && !pageDir && !runOpts.components && !runOpts.plugins && !runOpts.pages) {
         compDir = '.'
@@ -767,6 +762,7 @@ async function main () {
     .option('-i, --interactive', 'Run in interactive prompt mode', false)
     .option('--no-interactive', 'Force non-interactive execution')
     .action(async (options, cmd) => {
+      const config = await getConfigOrExit()
       const isTTY = Boolean(process.stdout.isTTY)
       const isCI = Boolean(process.env.CI)
 
@@ -825,9 +821,9 @@ async function main () {
           pageOpt = opts.pages === false ? false : (opts.pages || true)
         }
 
-        const compDir = resolvePath(compOpt, 'components', ['src/components', 'tests/fixtures/components'])
-        const pluginTarget = resolvePath(pluginOpt, 'plugins', ['src/plugins', 'tests/fixtures/plugins'])
-        const pageDir = resolvePath(pageOpt, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages'])
+        const compDir = resolvePath(config, compOpt, 'components', ['src/components', 'tests/fixtures/components'])
+        const pluginTarget = resolvePath(config, pluginOpt, 'plugins', ['src/plugins', 'tests/fixtures/plugins'])
+        const pageDir = resolvePath(config, pageOpt, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages'])
 
         const targetCodesSet = normalizeErrorCodes(opts.errorCode || opts.code || opts.errorCodes)
 
@@ -1148,6 +1144,7 @@ async function main () {
     .option('-i, --interactive', 'Run in interactive prompt mode', false)
     .option('--no-interactive', 'Force non-interactive execution')
     .action(async (options, cmd) => {
+      const config = await getConfigOrExit()
       const isTTY = Boolean(process.stdout.isTTY)
       const isCI = Boolean(process.env.CI)
 
@@ -1177,7 +1174,7 @@ async function main () {
         }
       }
 
-      const compDir = resolvePath(runOpts.components, 'components', ['src/components', 'tests/fixtures/components']) || '.'
+      const compDir = resolvePath(config, runOpts.components, 'components', ['src/components', 'tests/fixtures/components']) || '.'
       const targetCodesSet = normalizeErrorCodes(runOpts.errorCode || runOpts.code || runOpts.errorCodes)
       let effectiveStatus = runOpts.status
       if (!effectiveStatus) {
@@ -1292,6 +1289,7 @@ async function main () {
     .option('-i, --interactive', 'Run in interactive prompt mode', false)
     .option('--no-interactive', 'Force non-interactive execution')
     .action(async (options, cmd) => {
+      const config = await getConfigOrExit()
       const isTTY = Boolean(process.stdout.isTTY)
       const isCI = Boolean(process.env.CI)
 
@@ -1319,8 +1317,8 @@ async function main () {
         }
       }
 
-      const compDir = resolvePath(runOpts.components, 'components', ['src/components', 'tests/fixtures/components'])
-      const pageDir = resolvePath(runOpts.pages, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages']) || '.'
+      const compDir = resolvePath(config, runOpts.components, 'components', ['src/components', 'tests/fixtures/components'])
+      const pageDir = resolvePath(config, runOpts.pages, 'pages', ['src/pages', 'tests/fixtures/pages', 'pages']) || '.'
       const targetCodesSet = normalizeErrorCodes(runOpts.errorCode || runOpts.code || runOpts.errorCodes)
       let effectiveStatus = runOpts.status
       if (!effectiveStatus) {
@@ -1396,6 +1394,7 @@ async function main () {
     .option('-i, --interactive', 'Run in interactive prompt mode', false)
     .option('--no-interactive', 'Force non-interactive execution')
     .action(async (options, cmd) => {
+      const config = await getConfigOrExit()
       const isTTY = Boolean(process.stdout.isTTY)
       const isCI = Boolean(process.env.CI)
 
@@ -1424,7 +1423,7 @@ async function main () {
         }
       }
 
-      const pluginTarget = resolvePath(runOpts.plugins, 'plugins', ['src/plugins', 'tests/fixtures/plugins']) || '.'
+      const pluginTarget = resolvePath(config, runOpts.plugins, 'plugins', ['src/plugins', 'tests/fixtures/plugins']) || '.'
       const targetCodesSet = normalizeErrorCodes(runOpts.errorCode || runOpts.code || runOpts.errorCodes)
       let effectiveStatus = runOpts.status
       if (!effectiveStatus) {
