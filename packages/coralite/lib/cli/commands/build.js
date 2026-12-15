@@ -97,6 +97,8 @@ export async function buildCommand (config, options, logger = null) {
     compilerOptimizations: config.compilerOptimizations,
     reconcile: config.reconcile,
     listStrategy: config.listStrategy,
+    preserveTestId: config.preserveTestId,
+    suppressValidationWarnings: config.suppressValidationWarnings,
     onError: ({ level, message, error }) => {
       if (level === 'ERR') {
         internalLogger.error(message, error)
