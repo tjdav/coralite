@@ -392,6 +392,12 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
       duration: performance.now() - started
     })
 
+    for (const file of app.getTrackedOutputFiles()) {
+      if (!validFiles.includes(file)) {
+        validFiles.push(file)
+      }
+    }
+
     sampleRss()
 
     return {

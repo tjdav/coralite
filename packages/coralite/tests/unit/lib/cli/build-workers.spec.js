@@ -343,6 +343,10 @@ export default {
         app.getTrackedOutputFiles().some(file => file.endsWith('after-build.txt')),
         'hook output should be tracked for cleanup'
       )
+      assert.ok(
+        result.validFiles.some(file => file.endsWith('after-build.txt')),
+        'hook output should be part of the returned valid-file set'
+      )
       assert.equal(result.renderedPages, 3, 'page counter should exclude assets and hook files')
       assert.ok(result.validFiles.some(file => file.endsWith('index.html')))
     } finally {
@@ -474,6 +478,23 @@ export default {
       })
       assert.equal(second.renderedPages, 0, 'unchanged pages should skip')
       await access(componentFile)
+
+      await writeFile(componentFile, `<template id="ui-card"><div class="card updated"><slot></slot></div></template>
+<script type="module">
+  export function client ({ root, signal }) { root.addEventListener('click', () => {}, { signal }) }
+</script>`)
+      const componentEdit = await runParallelBuild({
+        app: await createApp(),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(componentEdit.renderedPages, 2, 'component edits should rebuild dependent pages')
+      const updatedHtml = await readFile(join(outputDir, 'index.html'), 'utf8')
+      assert.match(updatedHtml, /ui-card[^>]*>\s*<div class="card updated">/)
 
       await rm(join(pagesDir, 'about.html'))
       const third = await runParallelBuild({
