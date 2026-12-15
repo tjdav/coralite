@@ -88,8 +88,41 @@ describe('Global Store Runtime (createStore)', () => {
     assert.throws(
       () => store.subscribe('unknownKey', () => {
       }),
-      /store\.subscribe: unknown key "unknownKey"/
+      /store\.subscribe: unknown key "unknownKey" - declare it in the store defaults or assign it before subscribing/
     )
+  })
+
+  it('all-keys subscriber observes keys created after subscribing', () => {
+    const store = createStore({ theme: 'light' })
+    const changes = []
+    const dispose = store.subscribe((next, old) => {
+      changes.push({
+        next,
+        old
+      })
+    })
+
+    store.counter = 0
+    assert.deepEqual(changes, [{
+      next: 0,
+      old: undefined
+    }])
+
+    dispose()
+    store.counter = 1
+    assert.equal(changes.length, 1)
+  })
+
+  it('named subscription works for a key assigned before subscribing', () => {
+    const store = createStore({})
+    store.counter = 0
+    const calls = []
+    store.subscribe('counter', (next) => {
+      calls.push(next)
+    })
+
+    store.counter = 1
+    assert.deepEqual(calls, [1])
   })
 
   it('createComputed tracking store values re-evaluates when key changes', () => {
