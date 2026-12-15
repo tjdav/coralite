@@ -391,6 +391,8 @@ describe('config-schema.spec.js - Unified config schema validation', () => {
         theme: 'light',
         user: null
       },
+      preserveTestId: true,
+      suppressValidationWarnings: true,
       server: {
         port: 8080
       },
@@ -412,6 +414,8 @@ describe('config-schema.spec.js - Unified config schema validation', () => {
         theme: 'light',
         user: null
       })
+      assert.strictEqual(app.options.preserveTestId, true)
+      assert.strictEqual(app.options.suppressValidationWarnings, true)
     } finally {
       await rm(tmpDir, {
         recursive: true,

@@ -42,7 +42,9 @@ const app = await createCoralite({
   mode: 'production',
   compilerOptimizations: config.compilerOptimizations,
   reconcile: config.reconcile,
-  listStrategy: config.listStrategy
+  listStrategy: config.listStrategy,
+  preserveTestId: config.preserveTestId,
+  suppressValidationWarnings: config.suppressValidationWarnings
 })
 
 await app.build(job.buildPaths, {

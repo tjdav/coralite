@@ -445,6 +445,37 @@ export default {
       assert.ok(readFileSync(join(distDir, 'about/index.html'), 'utf8').includes('admin'))
     })
 
+    test('preserves configured data-testid in production builds', () => {
+      const compDir = join(tmpDir, 'components')
+      const pageDir = join(tmpDir, 'pages')
+      const distDir = join(tmpDir, 'dist')
+      mkdirSync(compDir, { recursive: true })
+      mkdirSync(pageDir, { recursive: true })
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist',
+  preserveTestId: true
+}
+`)
+      writeFileSync(join(compDir, 'test-card.html'), `
+<template id="test-card">
+  <div data-testid="card-root">Card</div>
+</template>
+`)
+      writeFileSync(join(pageDir, 'index.html'), '<!DOCTYPE html><html><body><div data-testid="page-root"><test-card></test-card></div></body></html>')
+
+      runCli('build', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+
+      const content = readFileSync(join(distDir, 'index.html'), 'utf8')
+      assert.match(content, /data-testid="page-root"/)
+      assert.match(content, /data-testid="card-root"/)
+    })
+
     test('preserves unchanged pages across incremental builds and deletes stale files when source is removed', () => {
       const compDir = join(tmpDir, 'components')
       const pageDir = join(tmpDir, 'pages')
