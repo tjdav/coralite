@@ -1,5 +1,16 @@
 [
   {
+    "id": "create-coralite-v1-7-0",
+    "version": "1.7.0",
+    "package": "create-coralite",
+    "tag": "create-coralite-v1.7.0",
+    "date": "2026-12-15T15:59:11.198Z",
+    "formattedDate": "Dec 15, 2026",
+    "title": "create-coralite v1.7.0",
+    "summary": "create-coralite v1.7.0 lands in lockstep with coralite v1.7.0. The commit range contains version metadata and documentation updates only — no functional changes to the scaffolding templates.",
+    "html": "<coralite-heading level=\"3\" text=\"Key Highlights\"></coralite-heading>\n<coralite-heading level=\"4\" text=\"Version alignment with coralite v1.7.0\"></coralite-heading>\n<p>The scaffolding package version tracks the coralite v1.7.0 core release. Projects created with <code>create-coralite</code> now start on the same compiler version as the framework they target, keeping static HTML output and optional hydration behavior consistent from the first build.</p>\n<coralite-heading level=\"3\" text=\"Internal Changes\"></coralite-heading>\n<coralite-heading level=\"4\" text=\"Release commits reverted and re-landed\"></coralite-heading>\n<p>The <code>release(coralite)</code> and <code>release(create-coralite)</code> commits for 1.7.0 were each reverted and re-applied. The final release sequence contains a single, clean set of version commits for both packages.</p>\n<coralite-heading level=\"4\" text=\"Changelog timeline update\"></coralite-heading>\n<p>The website release changelog timeline was regenerated to include the v1.7.0 entries for both <code>coralite</code> and <code>create-coralite</code>.</p>"
+  },
+  {
     "id": "coralite-v1-7-0",
     "version": "1.7.0",
     "package": "coralite",
