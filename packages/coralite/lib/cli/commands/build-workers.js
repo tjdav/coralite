@@ -344,11 +344,25 @@ export async function runParallelBuild ({ app, config, projectRoot, workerCount,
           allTargets.add(target)
         }
       }
+      const pagesRootResolved = path.resolve(pagesRoot)
+      const isPageOutputKey = (key) => {
+        if (!path.isAbsolute(key)) {
+          return false
+        }
+        const relativeKey = path.relative(pagesRootResolved, path.resolve(key))
+        return relativeKey !== '' && !relativeKey.startsWith('..') && !path.isAbsolute(relativeKey)
+      }
       const previousKeys = [
         ...Object.keys(previousManifest.physical || {}),
         ...Object.keys(previousManifest.virtual || {})
       ]
       for (const key of previousKeys) {
+        // Component metadata shares the physical section; its keys point at
+        // component source files outside the pages root, so they must never
+        // be treated as removed page outputs.
+        if (!isPageOutputKey(key)) {
+          continue
+        }
         if (!allTargets.has(key)) {
           await fs.rm(outputFilePathFor(key, pagesRoot, output), { force: true })
         }
