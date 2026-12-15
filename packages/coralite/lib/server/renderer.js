@@ -3749,6 +3749,10 @@ export function createRenderer ({
     const mocksHash = hash(mocksStr)
     const mocksChanged = manifest.testingMocksHash !== mocksHash
 
+    const storeStr = app.options.store ? serialize(app.options.store) : ''
+    const storeHash = hash(storeStr)
+    const storeChanged = manifest.storeHash !== storeHash
+
     const skippedPages = []
     const newManifest = {
       version: MANIFEST_VERSION,
@@ -3757,6 +3761,7 @@ export function createRenderer ({
       dependencies: {},
       components: {},
       testingMocksHash: mocksHash,
+      storeHash,
       routes: buildRouteTable(app.pages)
     }
     validateRouteTable(newManifest.routes, app.pages)
@@ -4101,6 +4106,7 @@ export function createRenderer ({
       const { pageItem, targetOutPath, targetRoute } = task
       const wasFailedInManifest = failedManifestSet !== null && failedManifestSet.has(targetOutPath)
       let shouldRebuild = mocksChanged
+        || storeChanged
         || !isIncremental
         || pagesAffectedByComponents.has(pageItem.path.pathname)
         || wasFailedInManifest
