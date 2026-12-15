@@ -407,4 +407,43 @@ describe('Reactive Loop Protection (Tier 1 & Tier 2)', () => {
       })
     })
   })
+
+  it('latches a circular getter dependency, reports CORALITE-E206, and recovers on external mutation', async () => {
+    const errors = []
+    const onError = (event) => errors.push(event.detail?.error)
+    window.addEventListener('coralite-error', onError)
+
+    const tag = 't2-getter-cycle-' + Math.random().toString(36).substring(2, 9)
+    const Comp = createCoraliteClass({
+      componentId: 't2-getter-cycle',
+      templateHTML: '<div id="val">{{ label }}</div>',
+      defaultValues: { label: 'base' },
+      hydrationMap: {
+        texts: [{
+          path: [0, 0],
+          template: '{{ label }}'
+        }]
+      },
+      getters: {
+        label: ({ state }) => state.label + '!'
+      }
+    })
+    customElements.define(tag, Comp)
+
+    const el = document.createElement(tag)
+    document.body.appendChild(el)
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    window.removeEventListener('coralite-error', onError)
+
+    assert.strictEqual(el._reactiveLoopBroken, true, 'cycle should latch the component')
+    const cycleError = errors.find(error => error?.code === 'CORALITE-E206')
+    assert.ok(cycleError, 'coralite-error should carry CORALITE-E206')
+    assert.match(cycleError.message, /label → label/)
+
+    el._state.other = 'x'
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.strictEqual(el._reactiveLoopBroken, false, 'external mutation should clear the latch')
+    document.body.removeChild(el)
+  })
 })
