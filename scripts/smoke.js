@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process'
+import { execSync, execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync, readdirSync, existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -131,6 +131,58 @@ try {
       throw new Error('Library import & instantiation verification failed')
     }
     console.log('Library import & instantiation verification passed.')
+
+    // Verify the packaged client runtime resolves the store module and reacts
+    console.log('Verifying store runtime from the packaged build...')
+    const tempPkgPath = join(TEMP_DIR, 'package.json')
+    const tempPkg = JSON.parse(readFileSync(tempPkgPath, 'utf8'))
+    tempPkg.type = 'module'
+    writeFileSync(tempPkgPath, JSON.stringify(tempPkg, null, 2))
+    writeFileSync(join(TEMP_DIR, 'pages', 'index.html'), `<!DOCTYPE html>
+<html lang="en">
+<head><title>{{ label }}</title></head>
+<body><h1 id="probe">{{ label }}</h1></body>
+</html>
+
+<script type="module">
+  export const getters = {
+    label: ({ store }) => 'store:' + store.probe
+  }
+</script>
+`)
+    writeFileSync(join(TEMP_DIR, 'coralite.config.js'), `import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  output: 'dist',
+  components: 'components',
+  pages: 'pages',
+  store: { probe: 'ok' }
+})
+`)
+    execSync(`"${cliPath}" build`, {
+      cwd: TEMP_DIR,
+      stdio: 'pipe'
+    })
+
+    const builtHtml = readFileSync(join(TEMP_DIR, 'dist', 'index.html'), 'utf8')
+    if (!builtHtml.includes('store:ok')) {
+      throw new Error('Store-enabled build did not render the server store value')
+    }
+    const assetsDir = join(TEMP_DIR, 'dist', 'assets', 'js')
+    // One copy of the signals implementation means this marker appears once
+    // across the emitted client assets; a duplicate module would double it.
+    const signalsMarker = 'Maximum reactive subscriber depth exceeded'
+    const markerCount = readdirSync(assetsDir)
+      .filter(file => file.endsWith('.js'))
+      .reduce((count, file) => count + (readFileSync(join(assetsDir, file), 'utf8').split(signalsMarker).length - 1), 0)
+    if (markerCount !== 1) {
+      throw new Error(`Expected one signals implementation in the client runtime, found ${markerCount}`)
+    }
+    execFileSync(process.execPath, [
+      join(PACKAGE_ROOT, 'tests', 'scripts', 'dist-runtime-check.mjs'),
+      join(TEMP_DIR, 'node_modules', 'coralite')
+    ], { stdio: 'inherit' })
+    console.log('Store runtime verification passed.')
   } else if (targetPackageName === 'create-coralite') {
     console.log('Verifying CLI...')
     const cliPath = join(TEMP_DIR, 'node_modules', '.bin', binName)
