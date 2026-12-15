@@ -219,6 +219,15 @@ export const DIAGNOSTIC_CATALOG = [
     fix: 'Declare the symbol in attributes, server() state, or getters, and check spelling.'
   },
   {
+    code: 'CORALITE-E206',
+    title: 'Circular getter dependency',
+    family: 'component',
+    severity: 'error',
+    fixable: false,
+    summary: 'A getter reads state under its own name, directly or through another getter.',
+    fix: 'Rename the getter or the state key it reads: getter names shadow state properties.'
+  },
+  {
     code: 'CORALITE-E301',
     title: 'Module-scope import in client()',
     family: 'component',
