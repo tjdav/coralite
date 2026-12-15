@@ -842,6 +842,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
         concurrency: currentConfig.build?.concurrency ?? currentConfig.concurrency,
         manifestShards: currentConfig.build?.manifestShards,
         i18n: currentConfig.i18n,
+        store: currentConfig.store,
         assets: currentConfig.assets,
         styles: currentConfig.styles,
         csp: currentConfig.csp,

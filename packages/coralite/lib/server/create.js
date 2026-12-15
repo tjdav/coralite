@@ -121,6 +121,7 @@ export async function createCoralite ({
   concurrency,
   manifestShards,
   i18n,
+  store,
   assets,
   externalStyles,
   styles,
@@ -226,6 +227,7 @@ export async function createCoralite ({
         defaultLocale: i18n.defaultLocale || 'en'
       }
       : undefined,
+    store,
     assets,
     externalStyles,
     styles,

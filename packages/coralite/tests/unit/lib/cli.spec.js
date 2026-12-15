@@ -360,6 +360,91 @@ export default {
       assert.match(content, /<link[^>]*rel="stylesheet"[^>]*href="\/css\/currentStyle\.css"/)
     })
 
+    test('forwards configured store to server, getters, and client runtime', () => {
+      const compDir = join(tmpDir, 'components')
+      const pageDir = join(tmpDir, 'pages')
+      const distDir = join(tmpDir, 'dist')
+      mkdirSync(compDir, { recursive: true })
+      mkdirSync(pageDir, { recursive: true })
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist',
+  store: {
+    theme: 'dark',
+    counter: 0
+  }
+}
+`)
+      writeFileSync(join(compDir, 'store-card.html'), `
+<template id="store-card">
+  <span>{{ themeLabel }}</span>
+</template>
+<script type="module">
+  export const getters = {
+    themeLabel: ({ store }) => \`component:\${store.theme}\`
+  }
+</script>
+`)
+      writeFileSync(join(pageDir, 'index.html'), `<!DOCTYPE html><html><body><p>{{ themeFromServer }}</p><store-card></store-card></body></html>
+<script type="module">
+  export function server ({ store }) {
+    return { themeFromServer: \`server:\${store.theme}\` }
+  }
+</script>`)
+
+      runCli('build', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+
+      const content = readFileSync(join(distDir, 'index.html'), 'utf8')
+      assert.ok(content.includes('server:dark'))
+      assert.ok(content.includes('component:dark'))
+
+      const jsDir = join(distDir, 'assets', 'js')
+      const runtimeSource = readdirSync(jsDir)
+        .map(file => readFileSync(join(jsDir, file), 'utf8'))
+        .find(source => source.includes('window.__coralite__.state.store'))
+      assert.ok(runtimeSource, 'runtime asset should expose the store on window.__coralite__')
+      assert.match(runtimeSource, /theme\s*:\s*["']dark["']/)
+    })
+
+    test('forwards configured store to worker-thread builds', () => {
+      const compDir = join(tmpDir, 'components')
+      const pageDir = join(tmpDir, 'pages')
+      const distDir = join(tmpDir, 'dist')
+      mkdirSync(compDir, { recursive: true })
+      mkdirSync(pageDir, { recursive: true })
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist',
+  store: {
+    role: 'admin'
+  }
+}
+`)
+      const pageSource = `<!DOCTYPE html><html><body><h1>{{ roleFromStore }}</h1></body></html>
+<script type="module">
+  export function server ({ store }) {
+    return { roleFromStore: store.role }
+  }
+</script>`
+      writeFileSync(join(pageDir, 'index.html'), pageSource)
+      writeFileSync(join(pageDir, 'about.html'), pageSource)
+
+      runCli('build --workers 2', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+
+      assert.ok(readFileSync(join(distDir, 'index.html'), 'utf8').includes('admin'))
+      assert.ok(readFileSync(join(distDir, 'about/index.html'), 'utf8').includes('admin'))
+    })
+
     test('preserves unchanged pages across incremental builds and deletes stale files when source is removed', () => {
       const compDir = join(tmpDir, 'components')
       const pageDir = join(tmpDir, 'pages')
