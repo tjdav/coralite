@@ -29,6 +29,7 @@ const app = await createCoralite({
   concurrency: config.build?.concurrency ?? config.concurrency,
   manifestShards: config.build?.manifestShards,
   i18n: config.i18n,
+  store: config.store,
   assets: config.assets,
   styles: config.styles,
   csp: config.csp,

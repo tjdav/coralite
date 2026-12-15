@@ -387,6 +387,10 @@ describe('config-schema.spec.js - Unified config schema validation', () => {
       output: join(tmpDir, 'dist'),
       components: compDir,
       pages: pageDir,
+      store: {
+        theme: 'light',
+        user: null
+      },
       server: {
         port: 8080
       },
@@ -404,6 +408,10 @@ describe('config-schema.spec.js - Unified config schema validation', () => {
       assert.ok(app)
       assert.strictEqual(app.options.components, compDir)
       assert.strictEqual(app.options.pages, pageDir)
+      assert.deepStrictEqual(app.options.store, {
+        theme: 'light',
+        user: null
+      })
     } finally {
       await rm(tmpDir, {
         recursive: true,
