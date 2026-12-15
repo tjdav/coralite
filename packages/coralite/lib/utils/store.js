@@ -10,6 +10,7 @@ import { CoraliteError } from '../shared/errors.js'
 export function createStore (defaults = {}) {
   const storeDefaults = { ...defaults }
   const signals = new Map()
+  const globalSubscriptions = new Set()
 
   for (const [key, value] of Object.entries(storeDefaults)) {
     signals.set(key, createSignal(value))
@@ -40,6 +41,22 @@ export function createStore (defaults = {}) {
     }
   }
 
+  function trackGlobalSubscription (entry, key, sig) {
+    entry.disposers.set(key, sig.subscribe(wrapSubscriber(entry.callback, key)))
+  }
+
+  function ensureSignal (key, initialValue) {
+    let sig = signals.get(key)
+    if (!sig) {
+      sig = createSignal(initialValue)
+      signals.set(key, sig)
+      for (const entry of globalSubscriptions) {
+        trackGlobalSubscription(entry, key, sig)
+      }
+    }
+    return sig
+  }
+
   function flushBatch () {
     const pending = Array.from(pendingCallbacks.entries())
     pendingCallbacks.clear()
@@ -53,19 +70,26 @@ export function createStore (defaults = {}) {
   const methods = {
     subscribe (keyOrCallback, callback) {
       if (typeof keyOrCallback === 'function') {
-        const disposes = []
-        for (const [key, sig] of signals.entries()) {
-          const wrapped = wrapSubscriber(keyOrCallback, key)
-          disposes.push(sig.subscribe(wrapped))
+        const entry = {
+          callback: keyOrCallback,
+          disposers: new Map()
         }
+        for (const [key, sig] of signals.entries()) {
+          trackGlobalSubscription(entry, key, sig)
+        }
+        globalSubscriptions.add(entry)
         return () => {
-          disposes.forEach((d) => d())
+          for (const dispose of entry.disposers.values()) {
+            dispose()
+          }
+          entry.disposers.clear()
+          globalSubscriptions.delete(entry)
         }
       }
 
       const sig = signals.get(keyOrCallback)
       if (!sig) {
-        throw new CoraliteError(`store.subscribe: unknown key "${keyOrCallback}"`)
+        throw new CoraliteError(`store.subscribe: unknown key "${keyOrCallback}" - declare it in the store defaults or assign it before subscribing`)
       }
 
       const wrapped = wrapSubscriber(callback, keyOrCallback)
@@ -120,11 +144,7 @@ export function createStore (defaults = {}) {
         return false
       }
       if (typeof key === 'string') {
-        let sig = signals.get(key)
-        if (!sig) {
-          sig = createSignal(value)
-          signals.set(key, sig)
-        }
+        const sig = ensureSignal(key, undefined)
         sig.value = value
         t[key] = value
         return true
