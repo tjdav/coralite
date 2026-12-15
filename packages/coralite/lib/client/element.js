@@ -1554,40 +1554,48 @@ export class CoraliteElement extends BaseElement {
    */
   _createComputedGetter (key, getter, target, options, getRef) {
     return createComputed(() => {
-      if (this._getterAbortControllers[key]) {
-        this._getterAbortControllers[key].abort()
+      if (!this._getterEvaluationStack) {
+        this._getterEvaluationStack = []
       }
-      this._getterAbortControllers[key] = new AbortController()
-
-      let directDeps = this._getterDeps?.get(key)
-      if (!directDeps) {
-        directDeps = new Set()
-        if (this._getterDeps) {
-          this._getterDeps.set(key, directDeps)
-        }
-      }
-      const previousDeps = new Set(directDeps)
-      directDeps.clear()
-
+      this._getterEvaluationStack.push(key)
       try {
-        const context = this._getOrCreateGetterContext(
-          key,
-          target,
-          options,
-          getRef,
-          directDeps,
-          this._getterAbortControllers[key]?.signal || this._abortController?.signal,
-          { store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined }
-        )
-
-        context.signal = this._getterAbortControllers[key].signal
-        return getter(context)
-      } catch (err) {
-        const restoreDeps = this._getterDeps?.get(key) || directDeps
-        for (const dep of previousDeps) {
-          restoreDeps.add(dep)
+        if (this._getterAbortControllers[key]) {
+          this._getterAbortControllers[key].abort()
         }
-        throw err
+        this._getterAbortControllers[key] = new AbortController()
+
+        let directDeps = this._getterDeps?.get(key)
+        if (!directDeps) {
+          directDeps = new Set()
+          if (this._getterDeps) {
+            this._getterDeps.set(key, directDeps)
+          }
+        }
+        const previousDeps = new Set(directDeps)
+        directDeps.clear()
+
+        try {
+          const context = this._getOrCreateGetterContext(
+            key,
+            target,
+            options,
+            getRef,
+            directDeps,
+            this._getterAbortControllers[key]?.signal || this._abortController?.signal,
+            { store: (typeof window !== 'undefined' && window['__coralite__']?.state?.store) || undefined }
+          )
+
+          context.signal = this._getterAbortControllers[key].signal
+          return getter(context)
+        } catch (err) {
+          const restoreDeps = this._getterDeps?.get(key) || directDeps
+          for (const dep of previousDeps) {
+            restoreDeps.add(dep)
+          }
+          throw err
+        }
+      } finally {
+        this._getterEvaluationStack.pop()
       }
     })
   }
@@ -1856,6 +1864,20 @@ export class CoraliteElement extends BaseElement {
 
         Object.defineProperty(target, key, {
           get: () => {
+            const stack = this._getterEvaluationStack
+            const cycleStart = stack ? stack.indexOf(key) : -1
+            if (cycleStart !== -1) {
+              const cycle = stack.slice(cycleStart).concat(key).join(' → ')
+              throw new CoraliteError(
+                `Getter "${key}" has a circular dependency: ${cycle}. A getter must not read state under its own name.`,
+                {
+                  code: 'CORALITE-E206',
+                  componentId: options.componentId,
+                  instanceId: this._instanceId,
+                  path: key
+                }
+              )
+            }
             const currentComputed = this._computedGetters?.get(key)
             return currentComputed ? currentComputed.value : computedSignal.value
           },
@@ -2330,6 +2352,47 @@ export class CoraliteElement extends BaseElement {
   }
 
   /**
+   * Handles a circular getter dependency by latching and reporting it.
+   *
+   * @param {Error} err - Error thrown while evaluating state.
+   * @returns {boolean} True when the error was a getter cycle and was handled.
+   * @protected
+   */
+  _handleGetterCycle (err) {
+    if (!(err instanceof CoraliteError) || err.code !== 'CORALITE-E206') {
+      return false
+    }
+    this._latchGetterCycle(err)
+    return true
+  }
+
+  /**
+   * Latches the component after a circular getter dependency.
+   *
+   * A getter that reads state under its own name can never resolve, so the
+   * latch stops further flushes. Like the cascade breaker, it clears on the
+   * next external state write in case the cycle was conditional.
+   *
+   * @param {Error} err - The cycle error.
+   * @protected
+   */
+  _latchGetterCycle (err) {
+    this._reactiveLoopBroken = true
+    this._cascadeBreakerTripped = true
+    this._latchPending = true
+    queueMicrotask(() => {
+      this._latchPending = false
+    })
+
+    if (this._dirtyObservers) {
+      this._dirtyObservers.clear()
+    }
+
+    console.error('Coralite Getter Cycle Error:', err)
+    this._reportReactiveError(err)
+  }
+
+  /**
    * Asserts that state mutation inside an observer callback does not create a direct cyclic dependency.
    * Dev/test detection honours the live runtime mode (`window.__coralite__.mode`) with a
    * `process.env.NODE_ENV` fallback, see {@link isDevRuntime}.
@@ -2617,7 +2680,16 @@ export class CoraliteElement extends BaseElement {
           const getterKey = p
 
           if (self._resolutionStack.has(getterKey)) {
-            throw new Error(`Circular dependency detected: ${[...self._resolutionStack].join(' → ')} → ${getterKey}`)
+            const cycle = [...self._resolutionStack, getterKey].join(' → ')
+            throw new CoraliteError(
+              `Getter "${getterKey}" has a circular dependency: ${cycle}. A getter must not read state under its own name.`,
+              {
+                code: 'CORALITE-E206',
+                componentId: options.componentId,
+                instanceId: self._instanceId,
+                path: getterKey
+              }
+            )
           }
 
           self._resolutionStack.add(getterKey)
@@ -3518,6 +3590,9 @@ export class CoraliteElement extends BaseElement {
       }
     } catch (err) {
       aborted = true
+      if (this._handleGetterCycle(err)) {
+        return
+      }
       throw err
     } finally {
       this._isFlushing = false
@@ -5100,7 +5175,13 @@ export class CoraliteElement extends BaseElement {
     this._applyStyles()
 
     if (isImperative) {
-      this._updateDOM()
+      try {
+        this._updateDOM()
+      } catch (err) {
+        if (!this._handleGetterCycle(err)) {
+          throw err
+        }
+      }
     } else {
       this._scheduleUpdate()
     }
