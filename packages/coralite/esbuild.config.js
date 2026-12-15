@@ -110,6 +110,10 @@ export const buildOptions = {
       out: 'lib/utils/index'
     },
     {
+      in: './lib/utils/store.js',
+      out: 'utils/store'
+    },
+    {
       in: './lib/server/utils/index.js',
       out: 'lib/utils/server/index'
     },
@@ -173,6 +177,7 @@ export const buildOptions = {
     }
   ],
   bundle: true,
+  splitting: true,
   target: 'esnext',
   format: 'esm',
   outdir: 'dist',
