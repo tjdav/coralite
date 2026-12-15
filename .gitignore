@@ -96,3 +96,7 @@ examples/
 RELEASE_POST.md
 # Local design references
 website/mockup/
+
+# Generated website content backlog (topic research output)
+website/BLOG_BACKLOG.md
+website/data/topics/
