@@ -90,7 +90,7 @@
             <p>The store object provides helper methods for subscription tracking, batched state mutations, and resetting state:</p>
 
             <ul>
-              <li><code>store.subscribe(key, callback)</code> — Subscribes a callback to changes on a specific store key or across all store keys. Returns an unsubscribe function.
+              <li><code>store.subscribe(key, callback)</code> — Subscribes a callback to changes on a specific store key or across all store keys. Named keys must already exist (declared in the store defaults or assigned earlier); the all-keys form also observes keys created after subscribing. Returns an unsubscribe function.
                 <code-block language="javascript">
         // Subscribe to a specific key
         const unsubscribe = store.subscribe('theme', (newTheme, oldTheme) => {
@@ -109,7 +109,7 @@
         })
                 </code-block>
               </li>
-              <li><code>store.reset()</code> — Resets all store properties back to their initial defaults defined in <code>coralite.config.js</code>.
+              <li><code>store.reset()</code> — Resets all store properties back to their initial defaults defined in <code>coralite.config.js</code>. Keys created at runtime are not removed.
                 <code-block language="javascript">
         // Resets store back to initial config defaults
         store.reset()
