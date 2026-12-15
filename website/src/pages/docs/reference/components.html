@@ -180,6 +180,7 @@
           <li><strong>No defensive guards.</strong> The context object is guaranteed. Branch with <code>isServer</code>, never with <code>typeof window</code>.</li>
           <li><strong>No module-scope imports in client().</strong> Load what the browser needs with <code>await import()</code> inside the block.</li>
           <li><strong>Getters are isomorphic.</strong> Server-only plugin data must be written to state in <code>server()</code> before a getter reads it.</li>
+          <li><strong>Getter names shadow state keys.</strong> A getter must never read state under its own name - <code>label: ({ state }) =&gt; state.label</code> re-enters itself and is rejected with <code>CORALITE-E206</code>. Rename the getter or the state key.</li>
         </ul>
 
         <p>Async getters are the one asymmetry: the server skips them, so the token renders empty at first paint and resolves in the browser. Use them for interaction-driven data, not for content that must be indexed or visible before JavaScript runs.</p>
