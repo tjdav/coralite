@@ -80,6 +80,13 @@ describe('mergeManifests', () => {
     assert.equal(merged.testingMocksHash, 'mocks-hash')
   })
 
+  it('preserves the store hash so the next build is not forced to rebuild', () => {
+    const first = workerManifest({ rendered: ['/a/'] })
+    first.storeHash = 'store-hash'
+    const merged = mergeManifests([first, workerManifest({ rendered: ['/b/'] })])
+    assert.equal(merged.storeHash, 'store-hash')
+  })
+
   it('produces the same result as a single-worker manifest', () => {
     const single = workerManifest({
       rendered: ['/a/', '/b/'],

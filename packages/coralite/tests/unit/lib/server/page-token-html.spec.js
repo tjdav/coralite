@@ -261,4 +261,41 @@ describe('Page Token HTML and Server-Only Handling', () => {
     assert.ok(htmlTokenEntry, 'Slotted HTML token must be registered with type: "html"')
     assert.equal(htmlTokenEntry.texts[0].raw, '{{ htmlSnippet }}')
   })
+
+  it('scopes page token markers deterministically across builds', async () => {
+    await writeFile(join(pagesDir, 'index.html'), `<!DOCTYPE html>
+    <html>
+    <body>
+      <h1>{{ heading }}</h1>
+    </body>
+    </html>
+    <script type="module">
+      export const getters = {
+        heading: ({ store }) => store.greeting + ' world'
+      }
+    </script>`)
+
+    const render = async () => {
+      const app = await createCoralite({
+        components: componentsDir,
+        pages: pagesDir,
+        output: outputDir,
+        mode: 'production',
+        incremental: false,
+        store: { greeting: 'hello' }
+      })
+      const results = await app.build()
+      await app.clearCache(true)
+      return results[0].content
+    }
+
+    const first = await render()
+    const second = await render()
+    const tokenPattern = /data-coralite-page-token="([^"]+)"/g
+    const firstTokens = [...first.matchAll(tokenPattern)].map(match => match[1])
+    const secondTokens = [...second.matchAll(tokenPattern)].map(match => match[1])
+
+    assert.ok(firstTokens.length > 0, 'page with a getter should emit page token markers')
+    assert.deepEqual(firstTokens, secondTokens)
+  })
 })

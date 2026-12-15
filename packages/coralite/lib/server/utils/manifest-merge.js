@@ -35,6 +35,10 @@ export function mergeManifests (manifests) {
       merged.testingMocksHash = manifest.testingMocksHash
     }
 
+    if (manifest.storeHash !== undefined) {
+      merged.storeHash = manifest.storeHash
+    }
+
     if (Array.isArray(manifest.failed)) {
       merged.failed = [...new Set([...(merged.failed || []), ...manifest.failed])]
     }

@@ -1789,7 +1789,7 @@ export function createRenderer ({
 
     const pageTokenTemplates = {}
     let nextPageTokenId = 0
-    const pageTokenScope = hash(`${buildId}:${routeObj?.path || pageItem?.path?.pathname || pageContext?.file?.pathname || 'page'}`).slice(0, 8)
+    const pageTokenScope = hash(routeObj?.path || pageItem?.path?.pathname || pageContext?.file?.pathname || 'page').slice(0, 8)
 
     const replaceTokenString = (value, stateObj, routeObjParam, preserveUnknown = false) => value.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (match, key) => {
       const found = hasPageTokenKey(key, stateObj, routeObjParam)

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { mkdtemp, mkdir, writeFile, readFile, rm, appendFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm, appendFile, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { partitionBuild, resolveWorkerCount, resolveWorkerHeapMb, resolveWorkerTargets, runParallelBuild } from '../../../../lib/cli/commands/build-workers.js'
@@ -343,6 +343,10 @@ export default {
         app.getTrackedOutputFiles().some(file => file.endsWith('after-build.txt')),
         'hook output should be tracked for cleanup'
       )
+      assert.ok(
+        result.validFiles.some(file => file.endsWith('after-build.txt')),
+        'hook output should be part of the returned valid-file set'
+      )
       assert.equal(result.renderedPages, 3, 'page counter should exclude assets and hook files')
       assert.ok(result.validFiles.some(file => file.endsWith('index.html')))
     } finally {
@@ -410,6 +414,179 @@ export default {
         incremental: false
       })
       assert.equal(second.renderedPages, 1, 'full render when incremental is disabled')
+    } finally {
+      await rm(root, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
+  it('keeps component sources across incremental worker builds and removes deleted page outputs', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'coralite-workers-components-'))
+    const pagesDir = join(root, 'pages')
+    const componentsDir = join(root, 'components')
+    const outputDir = join(root, 'dist')
+    const cacheDir = join(root, '.coralite')
+    const componentFile = join(componentsDir, 'ui-card.html')
+
+    const createApp = () => createCoralite({
+      components: componentsDir,
+      pages: pagesDir,
+      output: outputDir,
+      projectRoot: root,
+      cacheDir,
+      mode: 'production'
+    })
+
+    try {
+      await mkdir(pagesDir, { recursive: true })
+      await mkdir(componentsDir, { recursive: true })
+      await writeFile(componentFile, `<template id="ui-card"><div class="card"><slot></slot></div></template>
+<script type="module">
+  export function client ({ root, signal }) { root.addEventListener('click', () => {}, { signal }) }
+</script>`)
+      await writeFile(join(pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><ui-card><h1>Home</h1></ui-card></body></html>')
+      await writeFile(join(pagesDir, 'about.html'), '<!DOCTYPE html><html lang="en"><head><title>About</title></head><body><ui-card><h1>About</h1></ui-card></body></html>')
+      await writeFile(join(root, 'coralite.config.js'), `export default {
+  output: ${JSON.stringify(outputDir)},
+  components: ${JSON.stringify(componentsDir)},
+  pages: ${JSON.stringify(pagesDir)},
+  build: {}
+}
+`)
+
+      const first = await runParallelBuild({
+        app: await createApp(),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(first.renderedPages, 2)
+
+      const second = await runParallelBuild({
+        app: await createApp(),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(second.renderedPages, 0, 'unchanged pages should skip')
+      await access(componentFile)
+
+      await writeFile(componentFile, `<template id="ui-card"><div class="card updated"><slot></slot></div></template>
+<script type="module">
+  export function client ({ root, signal }) { root.addEventListener('click', () => {}, { signal }) }
+</script>`)
+      const componentEdit = await runParallelBuild({
+        app: await createApp(),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(componentEdit.renderedPages, 2, 'component edits should rebuild dependent pages')
+      const updatedHtml = await readFile(join(outputDir, 'index.html'), 'utf8')
+      assert.match(updatedHtml, /ui-card[^>]*>\s*<div class="card updated">/)
+
+      await rm(join(pagesDir, 'about.html'))
+      const third = await runParallelBuild({
+        app: await createApp(),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(third.renderedPages, 0)
+      await assert.rejects(access(join(outputDir, 'about', 'index.html')))
+      await access(componentFile)
+    } finally {
+      await rm(root, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
+  it('rebuilds worker pages when store defaults change', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'coralite-workers-store-'))
+    const pagesDir = join(root, 'pages')
+    const componentsDir = join(root, 'components')
+    const outputDir = join(root, 'dist')
+    const cacheDir = join(root, '.coralite')
+
+    const createApp = (theme) => createCoralite({
+      components: componentsDir,
+      pages: pagesDir,
+      output: outputDir,
+      projectRoot: root,
+      cacheDir,
+      mode: 'production',
+      store: { theme }
+    })
+
+    try {
+      await mkdir(pagesDir, { recursive: true })
+      await mkdir(componentsDir, { recursive: true })
+      await writeFile(join(pagesDir, 'index.html'), '<!DOCTYPE html><html lang="en"><head><title>{{ label }}</title></head><body><h1>{{ label }}</h1></body></html>\n<script type="module">export const getters = { label: ({ store }) => store.theme }</script>')
+      await writeFile(join(root, 'coralite.config.js'), `export default {
+  output: ${JSON.stringify(outputDir)},
+  components: ${JSON.stringify(componentsDir)},
+  pages: ${JSON.stringify(pagesDir)},
+  store: { theme: 'light' },
+  build: {}
+}
+`)
+
+      const first = await runParallelBuild({
+        app: await createApp('light'),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(first.renderedPages, 1)
+
+      const second = await runParallelBuild({
+        app: await createApp('light'),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(second.renderedPages, 0)
+
+      await writeFile(join(root, 'coralite.config.js'), `export default {
+  output: ${JSON.stringify(outputDir)},
+  components: ${JSON.stringify(componentsDir)},
+  pages: ${JSON.stringify(pagesDir)},
+  store: { theme: 'dark' },
+  build: {}
+}
+`)
+      const third = await runParallelBuild({
+        app: await createApp('dark'),
+        config: {
+          output: outputDir,
+          build: {}
+        },
+        projectRoot: root,
+        workerCount: 2
+      })
+      assert.equal(third.renderedPages, 1, 'changed store defaults must rebuild pages')
     } finally {
       await rm(root, {
         recursive: true,
