@@ -21,11 +21,31 @@ const SCRIPT_BENCHMARKS = [
 ]
 
 const DISPLAY_ORDER = [
-  { id: 'coralite', name: 'Coralite', match: /^coralite-v/ },
-  { id: 'vanilla', name: 'Vanilla JS', match: /^vanillajs/ },
-  { id: 'svelte', name: 'Svelte', match: /^svelte-v/ },
-  { id: 'lit', name: 'Lit', match: /^lit-v/ },
-  { id: 'react', name: 'React', match: /^react-hooks-v/ }
+  {
+    id: 'coralite',
+    name: 'Coralite',
+    match: /^coralite-v/
+  },
+  {
+    id: 'vanilla',
+    name: 'Vanilla JS',
+    match: /^vanillajs/
+  },
+  {
+    id: 'svelte',
+    name: 'Svelte',
+    match: /^svelte-v/
+  },
+  {
+    id: 'lit',
+    name: 'Lit',
+    match: /^lit-v/
+  },
+  {
+    id: 'react',
+    name: 'React',
+    match: /^react-hooks-v/
+  }
 ]
 
 const BASELINE_ID = 'vanilla'
@@ -59,7 +79,13 @@ function mediansOf (entry) {
   /** @type {Object<string, number>} */
   const output = {}
   for (const [metric, value] of Object.entries(entry.values)) {
-    output[metric] = Array.isArray(value) ? median(value) : (typeof value === 'number' ? value : value.median)
+    if (Array.isArray(value)) {
+      output[metric] = median(value)
+    } else if (typeof value === 'number') {
+      output[metric] = value
+    } else {
+      output[metric] = value.median
+    }
   }
   return output
 }
@@ -94,9 +120,9 @@ for (const target of DISPLAY_ORDER) {
     id: target.id,
     name: target.name,
     harnessName: match,
-    scriptMs: +geometricMean(scriptSamples).toFixed(2),
-    totalMs: +geometricMean(totalSamples).toFixed(1),
-    memoryMb: +benchmarks.get('21_ready-memory')?.DEFAULT.toFixed(3)
+    scriptMs: Number(geometricMean(scriptSamples).toFixed(2)),
+    totalMs: Number(geometricMean(totalSamples).toFixed(1)),
+    memoryMb: Number(benchmarks.get('21_ready-memory')?.DEFAULT.toFixed(3))
   })
 }
 
@@ -104,7 +130,7 @@ for (const target of DISPLAY_ORDER) {
 const select = {}
 for (const framework of frameworks) {
   const entry = byFramework.get(framework.harnessName).get('04_select1k')
-  select[framework.id] = entry ? +(entry.script ?? entry.total).toFixed(2) : null
+  select[framework.id] = entry ? Number((entry.script ?? entry.total).toFixed(2)) : null
 }
 
 const coralite = frameworks.find(framework => framework.id === 'coralite')
@@ -125,8 +151,8 @@ const output = {
     othersMs: Math.min(...frameworks.filter(framework => framework.id !== 'coralite' && typeof select[framework.id] === 'number').map(framework => select[framework.id]))
   },
   headline: {
-    coraliteVsBaseline: +(coralite.scriptMs / baseline.scriptMs).toFixed(2),
-    coraliteVsSlowest: +(Math.max(...frameworks.map(framework => framework.scriptMs)) / coralite.scriptMs).toFixed(1)
+    coraliteVsBaseline: Number((coralite.scriptMs / baseline.scriptMs).toFixed(2)),
+    coraliteVsSlowest: Number((Math.max(...frameworks.map(framework => framework.scriptMs)) / coralite.scriptMs).toFixed(1))
   }
 }
 
