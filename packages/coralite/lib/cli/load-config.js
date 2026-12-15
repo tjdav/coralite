@@ -3,10 +3,35 @@ import { access } from 'fs/promises'
 import { pathToFileURL } from 'url'
 import { displayError } from './build-utils.js'
 import { defineConfig } from './config.js'
+import { CoraliteError } from '../shared/errors.js'
 
 /**
  * @import {CoraliteConfig} from '../../types/index.js'
  */
+
+/**
+ * Builds a path-qualified message for a configuration load failure, including
+ * any nested causes.
+ *
+ * @param {any} error - Error thrown while loading or validating the config.
+ * @param {string} filePath - Absolute config file path.
+ * @returns {string} Human-readable failure message.
+ */
+function formatConfigLoadError (error, filePath) {
+  const messages = []
+  let current = error
+  while (current !== null && current !== undefined) {
+    const message = typeof current === 'string' ? current : current.message
+    if (message && !messages.includes(message)) {
+      messages.push(message)
+    }
+    current = typeof current === 'object' ? current.cause : undefined
+  }
+  if (messages.length === 0) {
+    messages.push(String(error))
+  }
+  return `Failed to load configuration file ${filePath}: ${messages.join(': ')}`
+}
 
 /**
  * Loads the configuration for the Coralite project.
@@ -36,7 +61,8 @@ async function loadConfig (cwd = process.cwd(), { silent = false } = {}) {
     }
   }
 
-  const configPath = pathToFileURL(join(targetCwd, 'coralite.config.js'))
+  const filePath = join(targetCwd, 'coralite.config.js')
+  const configPath = pathToFileURL(filePath)
 
   try {
     await access(configPath)
@@ -65,10 +91,39 @@ async function loadConfig (cwd = process.cwd(), { silent = false } = {}) {
 
     return defineConfig(config.default)
   } catch (error) {
+    const message = formatConfigLoadError(error, filePath)
     if (!isSilent) {
-      displayError('Failed to load configuration file', error.message || error)
+      displayError(message, error)
     }
-    throw error
+    throw new CoraliteError(message, {
+      filePath,
+      cause: error
+    })
+  }
+}
+
+/**
+ * Creates a cached configuration loader for a project directory.
+ *
+ * The configuration is evaluated at most once per loader instance. Both a
+ * successful load and a failure are cached and replayed to later callers, so
+ * a broken configuration produces one error rather than being silently
+ * replaced by defaults.
+ *
+ * @param {Object} [options] - Loader options.
+ * @param {string} [options.cwd=process.cwd()] - Project directory.
+ * @returns {{ getConfig: () => Promise<CoraliteConfig|null> }} Cached loader.
+ */
+export function createConfigLoader ({ cwd = process.cwd() } = {}) {
+  let pending = null
+
+  return {
+    getConfig () {
+      if (!pending) {
+        pending = loadConfig(cwd, { silent: true })
+      }
+      return pending
+    }
   }
 }
 
