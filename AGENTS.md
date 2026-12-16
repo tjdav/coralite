@@ -330,3 +330,7 @@ Internal benchmarks for regression gates (fast, per-task). External benchmarks f
 - The reference baseline is maintained at `benchmarks/results/baseline.json` and updated only when explicitly instructed by maintainers.
 
 **External benchmark verification:** Before release, run `pnpm bench:external` to validate against the canonical external harnesses. This clones the external repos into `.bench-cache/` (gitignored) on first run, and caches across subsequent runs. Results are written to `benchmarks/results/external/` when invoked with `--save`. See `benchmarks/README.md` for details.
+
+## 13. Dev server proxy
+
+Development and test server proxying (`server.proxy`) is implemented in `lib/cli/proxy.js` with config validation in `lib/server/config.js`, types in `types/core.js`, and the `http-proxy-3` dependency. Keep `website/src/pages/docs/guide/proxying.html`, `website/src/pages/docs/reference/config.html`, `website/public/llms.txt`, `website/public/llms/config.md`, `website/public/llms-full.txt`, and the create-coralite agent templates in sync when proxy semantics change.

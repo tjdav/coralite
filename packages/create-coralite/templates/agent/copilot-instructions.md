@@ -123,7 +123,34 @@ When generating or editing Coralite files (`src/components/*.html`, `src/pages/*
 - `pnpm check` — validate components, pages, and plugins (`coralite check`)
 - `pnpm fix` — auto-fix safe validation diagnostics (`coralite fix`)
 
-## 7. SPA Router (opt-in)
+## 7. Dev Server Proxy (`server.proxy`)
+
+The `server` block configures `coralite dev` and `coralite test` (`coralite build` ignores it). Forward HTTP and WebSocket requests to a backend with `server.proxy`:
+
+```javascript
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': { target: 'ws://localhost:8080', ws: true },
+      '/media': 'http://localhost:9000'
+    }
+  }
+})
+```
+
+- **Matching**: Path-segment prefix, longest prefix wins; `/` catch-all; `/__coralite/*` never proxied; matched requests proxy before static files, `public/`, and pages.
+- **Options**: String shorthand or `{ target, changeOrigin=false, secure=true, ws=false, rewrite, headers, timeout }`. `rewrite(path)` is synchronous, receives path + query, and must return a `/`-prefixed path; `headers` is `Record<string, string>`; `target` accepts `http:`/`https:`/`ws:`/`wss:` with optional base pathname (no query/hash). Explicit `headers.Host` overrides `changeOrigin`.
+- **Errors**: `502` upstream failure, `504` timeout, `500` rewrite failure, `404` unmatched or non-`ws` upgrades; warnings logged; entries hot-reload on config change.
+- **Validation**: Keys start with `/`; duplicate normalized prefixes and unknown keys are rejected by `defineConfig`.
+
+Docs: https://coralite.dev/docs/guide/proxying/ — Reference: https://coralite.dev/docs/reference/config/#server-options
+
+## 8. SPA Router (opt-in)
 
 The opt-in router plugin (`coralite/plugins/router`) gates ALL SPA behavior: without registration in `coralite.config.js`, a `data-router-outlet` marker is inert and the app stays multi-page.
 

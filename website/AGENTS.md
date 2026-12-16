@@ -240,7 +240,34 @@ From the monorepo root: `pnpm website:dev`, `pnpm website:build`, `pnpm website:
 - `public/` — static assets copied verbatim to output
 - `coralite.config.js` — project & plugin configuration
 
-## 8. SPA Router (opt-in)
+## 8. Dev Server Proxy (`server.proxy`)
+
+The `server` block configures `coralite dev` and `coralite test`; `coralite build` ignores it. Use `server.proxy` to forward HTTP and WebSocket requests to a backend during development and E2E tests:
+
+```javascript
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': { target: 'ws://localhost:8080', ws: true },
+      '/media': 'http://localhost:9000'
+    }
+  }
+})
+```
+
+- **Matching**: Path-segment prefix, longest prefix wins; `/` catch-all; `/__coralite/*` never proxied; matched requests proxy before static files, `public/`, and page routes.
+- **Options**: String shorthand or `{ target, changeOrigin=false, secure=true, ws=false, rewrite, headers, timeout }`. `rewrite(path)` is synchronous, receives path + query, and must return a `/`-prefixed path; `headers` is `Record<string, string>`; `target` accepts `http:`/`https:`/`ws:`/`wss:` with optional base pathname (no query/hash). Explicit `headers.Host` overrides `changeOrigin`.
+- **Errors**: `502` upstream failure, `504` timeout, `500` rewrite failure, `404` unmatched or non-`ws` upgrades; warnings logged; entries hot-reload on config change.
+- **Validation**: Keys start with `/`; duplicate normalized prefixes and unknown keys are rejected by `defineConfig`.
+
+Docs: https://coralite.dev/docs/guide/proxying/ — Reference: https://coralite.dev/docs/reference/config/#server-options
+
+## 9. SPA Router (opt-in)
 
 The opt-in router plugin (`coralite/plugins/router`) provides single-page application navigation. Register it in `coralite.config.js` under `plugins` (`plugins: [router({ ... })]`). Registration gates ALL SPA behavior — without it, every SPA navigation behavior (link interception, popstate, guards, head reconciliation) is inert: a `data-router-outlet` marker alone does nothing, and the page behaves as a standard multi-page app.
 

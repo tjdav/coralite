@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Proxying API Requests"
+    description="Configure server.proxy in coralite.config.js to forward HTTP and WebSocket requests from the Coralite dev and test servers to a backend."
+    section="Docs"></page-meta>
+</head>
+<body>
+  <site-header></site-header>
+
+  <docs-layout>
+    <docs-sidebar slot="sidebar" active="guide/proxying"></docs-sidebar>
+
+    <div slot="content">
+      <ui-breadcrumb>
+        <a href="/docs/">Docs</a>
+        <span class="separator">/</span>
+        <a href="/docs/guide/">Guide</a>
+        <span class="separator">/</span>
+        <span>Proxying API Requests</span>
+      </ui-breadcrumb>
+
+      <div class="lesson-header">
+        <div class="title-row">
+          <h1>Proxying API Requests</h1>
+          <ui-badge variant="cyan">Guide</ui-badge>
+        </div>
+        <p class="subhead">Forward HTTP and WebSocket requests from the Coralite dev and test servers to a backend with <code>server.proxy</code>.</p>
+      </div>
+
+      <div class="lesson-body">
+        <p>During local development your pages are served by <code>coralite dev</code> (or <code>coralite test</code>) while your API may run on another origin, such as <code>http://localhost:8080</code>. Calling that origin directly from browser code requires CORS configuration and bakes environment-specific URLs into your client code.</p>
+
+        <p>The <code>server.proxy</code> option forwards matching requests to an upstream server instead. Your browser code can request same-origin paths such as <code>/api/users</code>, and the dev server relays them to the backend. Proxying is available in <code>coralite dev</code> and <code>coralite test</code>; <code>coralite build</code> ignores it.</p>
+
+        <h2 id="1-minimal-configuration">1. Minimal configuration</h2>
+
+        <p>Add a <code>proxy</code> map under <code>server</code> in <code>coralite.config.js</code>. Keys are request path prefixes and values are either a target URL string (shorthand) or an options object.</p>
+
+        <code-block language="javascript" filename="coralite.config.js">
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  output: 'dist',
+  components: 'src/components',
+  pages: 'src/pages',
+  server: {
+    port: 3000,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': {
+        target: 'ws://localhost:8080',
+        ws: true
+      },
+      '/media': 'http://localhost:9000'
+    }
+  }
+})
+        </code-block>
+
+        <p>With this configuration, a request to <code>/api/users?page=2</code> reaches the backend as <code>/users?page=2</code>. Requests to <code>/socket</code> also proxy WebSocket upgrades, and <code>/media</code> uses the string shorthand for a plain forward to port <code>9000</code>.</p>
+
+        <h2 id="2-matching-rules">2. Matching rules</h2>
+
+        <p>Proxy keys match request pathnames using path-segment prefixes:</p>
+
+        <ul>
+          <li><code>/api</code> matches <code>/api</code>, <code>/api/users</code>, and <code>/api?page=2</code>, but not <code>/apix</code>.</li>
+          <li>When multiple keys match, the longest prefix wins, so <code>/api/v2</code> takes precedence over <code>/api</code> for <code>/api/v2/items</code>.</li>
+          <li>The root key <code>/</code> is a catch-all. It matches every path except Coralite's internal endpoints.</li>
+          <li>Trailing slashes are normalized: <code>/api</code> and <code>/api/</code> are the same prefix. Two keys that normalize to the same prefix are rejected as a configuration error.</li>
+          <li>Regex keys are not supported. Keys must be non-empty strings starting with <code>/</code> and must not contain a query string or hash.</li>
+        </ul>
+
+        <p>Matched requests are proxied before Coralite's static files, <code>public/</code> assets, and page routes, so a proxied path never falls through to a page. Requests to <code>/__coralite/*</code> (live reload and internal dev endpoints) are never proxied, even under a <code>/</code> catch-all. Requests that match no proxy prefix continue through normal Coralite routing.</p>
+
+        <h2 id="3-options">3. Options</h2>
+
+        <div tabindex="0" role="region" aria-label="Scrollable table" class="docs-table-wrap">
+          <table class="docs-table">
+            <thead>
+              <tr>
+                <th scope="col">Option</th>
+                <th scope="col">Type</th>
+                <th scope="col">Default</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>target</code></td>
+                <td><code>string</code></td>
+                <td>required</td>
+                <td>Upstream URL using <code>http:</code>, <code>https:</code>, <code>ws:</code>, or <code>wss:</code>. An optional base pathname is joined with the request path (for example, target <code>http://localhost:8080/backend</code> plus request <code>/api/users</code> becomes <code>/backend/api/users</code>). Query strings and hashes are rejected.</td>
+              </tr>
+              <tr>
+                <td><code>changeOrigin</code></td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Rewrite the upstream <code>Host</code> header to the target host. Defaults to <code>false</code>, which preserves the incoming request's <code>Host</code>.</td>
+              </tr>
+              <tr>
+                <td><code>secure</code></td>
+                <td><code>boolean</code></td>
+                <td><code>true</code></td>
+                <td>Verify upstream TLS certificates. Set to <code>false</code> only when proxying a local server with a self-signed certificate.</td>
+              </tr>
+              <tr>
+                <td><code>ws</code></td>
+                <td><code>boolean</code></td>
+                <td><code>false</code></td>
+                <td>Also proxy WebSocket upgrade requests for this prefix.</td>
+              </tr>
+              <tr>
+                <td><code>rewrite</code></td>
+                <td><code>(path: string) =&gt; string</code></td>
+                <td>identity</td>
+                <td>Synchronous function that rewrites the request path including its query string before forwarding. Must return a string starting with <code>/</code>.</td>
+              </tr>
+              <tr>
+                <td><code>headers</code></td>
+                <td><code>Record&lt;string, string&gt;</code></td>
+                <td>none</td>
+                <td>Extra headers sent upstream as string values. Header names are matched case-insensitively.</td>
+              </tr>
+              <tr>
+                <td><code>timeout</code></td>
+                <td><code>number</code></td>
+                <td>none</td>
+                <td>Positive upstream inactivity timeout in milliseconds for HTTP proxy requests. No timeout is applied when omitted; WebSocket tunnels are not timed out.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>As shorthand, a string value is equivalent to an object with only <code>target</code>: <code>'/media': 'http://localhost:9000'</code>. Unknown option keys are rejected by <code>defineConfig</code> with a configuration error.</p>
+
+        <h2 id="4-rewriting-paths">4. Rewriting paths</h2>
+
+        <p><code>rewrite</code> receives the request path including the query string. Return the path you want the upstream server to receive. The function runs synchronously for both HTTP requests and WebSocket upgrades.</p>
+
+        <code-block language="javascript">
+server: {
+  proxy: {
+    '/api': {
+      target: 'http://localhost:8080/v2',
+      rewrite: (path) => path.replace(/^\/api/, '')
+    }
+  }
+}
+        </code-block>
+
+        <p>For request <code>/api/users?page=2</code>, the rewrite returns <code>/users?page=2</code> and the target base path produces <code>/v2/users?page=2</code>.</p>
+
+        <blockquote class="warning">
+          <p>If <code>rewrite</code> throws, returns a value that is not a string, or returns a path that does not start with <code>/</code>, the dev server logs the error and responds with <code>500 Internal Server Error</code>. The request does not fall through to Coralite page rendering.</p>
+        </blockquote>
+
+        <h2 id="5-request-headers-and-tls">5. Request headers and TLS</h2>
+
+        <p>Incoming request headers are preserved and forwarded upstream. Configured <code>headers</code> are merged on top, so configured values win for matching header names.</p>
+
+        <ul>
+          <li>With <code>changeOrigin: false</code> (default), the incoming <code>Host</code> header is forwarded unchanged unless you set <code>headers.Host</code> explicitly.</li>
+          <li>With <code>changeOrigin: true</code>, the upstream <code>Host</code> defaults to the target host.</li>
+          <li>An explicit <code>headers.Host</code> always takes precedence, even when <code>changeOrigin: true</code>.</li>
+          <li><code>secure: false</code> disables upstream TLS certificate verification only. It does not change the request protocol or disable <code>changeOrigin</code>.</li>
+        </ul>
+
+        <code-block language="javascript">
+server: {
+  proxy: {
+    '/api': {
+      target: 'https://internal.example.com',
+      changeOrigin: true,
+      secure: false,
+      headers: {
+        'x-api-key': 'local-dev-key'
+      }
+    }
+  }
+}
+        </code-block>
+
+        <h2 id="6-websocket-proxying">6. WebSocket proxying</h2>
+
+        <p>Regular HTTP requests for a prefix are proxied even when <code>ws: true</code> is enabled. WebSocket upgrade requests are proxied only for entries that explicitly set <code>ws: true</code>.</p>
+
+        <code-block language="javascript">
+server: {
+  proxy: {
+    '/socket': {
+      target: 'ws://localhost:8080',
+      ws: true,
+      rewrite: (path) => path.replace(/^\/socket/, '/ws')
+    }
+  }
+}
+        </code-block>
+
+        <p><code>ws:</code> and <code>wss:</code> targets are normalized to HTTP and HTTPS transports for proxying, and <code>rewrite</code> applies to the upgrade request path just as it does for HTTP requests. Upgrade requests that match no prefix, or match a prefix without <code>ws: true</code>, receive <code>HTTP/1.1 404 Not Found</code> and the socket is closed. <code>/__coralite/*</code> upgrades are never proxied.</p>
+
+        <h2 id="7-errors-and-timeouts">7. Errors and timeouts</h2>
+
+        <p>Proxy failures are reported in the dev server log without crashing the server. HTTP failures return short plain-text responses:</p>
+
+        <ul>
+          <li><strong>Connection or upstream failure:</strong> <code>502 Bad Gateway</code>.</li>
+          <li><strong>Configured <code>timeout</code> exceeded:</strong> <code>504 Gateway Timeout</code>. The timeout measures upstream socket inactivity in milliseconds for an HTTP proxy request; if response headers were already sent when the timeout fires, the response stream is terminated instead. WebSocket tunnels are long-lived and are not subject to <code>timeout</code>.</li>
+          <li><strong>Rewrite failure:</strong> <code>500 Internal Server Error</code>, logged as an error.</li>
+          <li><strong>WebSocket upgrade failure:</strong> the socket is destroyed and a warning is logged.</li>
+        </ul>
+
+        <p>When <code>timeout</code> is omitted, no proxy timeout is applied.</p>
+
+        <h2 id="8-modes-and-hot-reload">8. Modes and hot reload</h2>
+
+        <p><code>server.proxy</code> applies to the servers started by <code>coralite dev</code> and <code>coralite test</code>. Production builds (<code>coralite build</code>) ignore it; deploy your production reverse proxy or platform routing separately.</p>
+
+        <p>When <code>coralite.config.js</code> changes, the dev server reloads its configuration and replaces the active proxy entries without restarting. Updated targets, rewrites, headers, timeouts, and <code>ws</code> flags take effect immediately. Invalid configuration changes are reported and the existing server continues running.</p>
+
+        <div class="doc-callout doc-callout--info">
+          <strong>Production deployments</strong>
+          <p>Coralite emits static files, so there is no runtime server to proxy requests in production. Configure the same <code>/api</code> routing in your hosting platform, nginx, Caddy, or load balancer when the browser calls a separate API origin.</p>
+        </div>
+
+        <p>See the <a href="/docs/reference/config/#server-options">Configuration Reference</a> for the complete server option list and validation rules.</p>
+      </div>
+
+      <div class="lesson-navigation">
+        <ui-link href="/docs/guide/testing/" variant="secondary">← Previous: Testing &amp; Deployment</ui-link>
+        <ui-link href="/docs/reference/config/" variant="primary">Next: Configuration Reference →</ui-link>
+      </div>
+    </div>
+
+    <div slot="toc">
+      <div class="docs-toc">
+        <h4>On this page</h4>
+        <a class="active" href="#1-minimal-configuration">1. Minimal configuration</a>
+        <a href="#2-matching-rules">2. Matching rules</a>
+        <a href="#3-options">3. Options</a>
+        <a href="#4-rewriting-paths">4. Rewriting paths</a>
+        <a href="#5-request-headers-and-tls">5. Request headers and TLS</a>
+        <a href="#6-websocket-proxying">6. WebSocket proxying</a>
+        <a href="#7-errors-and-timeouts">7. Errors and timeouts</a>
+        <a href="#8-modes-and-hot-reload">8. Modes and hot reload</a>
+      </div>
+    </div>
+  </docs-layout>
+
+  <site-footer></site-footer>
+</body>
+</html>

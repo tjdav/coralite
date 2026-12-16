@@ -229,7 +229,37 @@ Top-level imports are reserved for `definePage` / `definePlugin` and modules use
 - `public/` — static assets copied verbatim to output
 - `coralite.config.js` — project & plugin configuration
 
-## 8. SPA Router (opt-in)
+## 8. Dev Server Proxy (`server.proxy`)
+
+The `server` block configures `coralite dev` and `coralite test`; `coralite build` ignores it. Use `server.proxy` to forward HTTP and WebSocket requests to a backend during development and E2E tests without CORS changes:
+
+```javascript
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': {
+        target: 'ws://localhost:8080',
+        ws: true
+      },
+      '/media': 'http://localhost:9000'
+    }
+  }
+})
+```
+
+- **Matching**: Path-segment prefix with longest prefix winning; `/` is a catch-all; trailing slashes normalize except `/`; `/__coralite/*` is never proxied. Matched requests proxy before static files, `public/`, and page routes.
+- **Entries**: String values are shorthand for `{ target }`. Object options are `target` (`http:`/`https:`/`ws:`/`wss:`, optional base pathname, no query/hash), `changeOrigin` (default `false`), `secure` (default `true`), `ws` (default `false`), synchronous `rewrite(path)` (receives path + query and must return a `/`-prefixed path), `headers` (`Record<string, string>`), and `timeout` (upstream inactivity ms, no default). Explicit `headers.Host` overrides `changeOrigin`.
+- **Errors**: Upstream failures return `502`, timeouts `504`, rewrite failures `500`, and unmatched or non-`ws` upgrades `404`; warnings are logged without crashing. Proxy entries hot-reload when `coralite.config.js` changes.
+- **Validation**: Keys must start with `/`; duplicate normalized prefixes and unknown option keys are rejected by `defineConfig`.
+
+Docs: https://coralite.dev/docs/guide/proxying/ — Reference: https://coralite.dev/docs/reference/config/#server-options
+
+## 9. SPA Router (opt-in)
 
 The opt-in router plugin (`coralite/plugins/router`) provides single-page application navigation. Register it in `coralite.config.js` under `plugins` (`plugins: [router({ ... })]`). Registration gates ALL SPA behavior — without it, every SPA navigation behavior (link interception, popstate, guards, head reconciliation) is inert: a `data-router-outlet` marker alone does nothing, and the page behaves as a standard multi-page app.
 
