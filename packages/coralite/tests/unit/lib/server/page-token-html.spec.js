@@ -71,7 +71,7 @@ describe('Page Token HTML and Server-Only Handling', () => {
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
     assert.ok(pageConfigMatch, 'page config should be present')
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
     const htmlTokenEntry = tokenValues.find(entry => entry.texts && entry.texts.some(t => t.type === 'html'))
     assert.ok(htmlTokenEntry, 'html token entry should be registered with type: "html"')
@@ -157,7 +157,7 @@ describe('Page Token HTML and Server-Only Handling', () => {
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
     assert.ok(pageConfigMatch)
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
     const tokenEntry = tokenValues.find(entry => entry.texts && entry.texts.some(t => t.raw.includes('mathExpression')))
     assert.ok(tokenEntry)
@@ -202,7 +202,7 @@ describe('Page Token HTML and Server-Only Handling', () => {
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
     assert.ok(pageConfigMatch)
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
 
     const htmlTokens = tokenValues.filter(e => e.texts && e.texts.some(t => t.type === 'html'))
@@ -255,7 +255,7 @@ describe('Page Token HTML and Server-Only Handling', () => {
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
     assert.ok(pageConfigMatch)
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
     const htmlTokenEntry = tokenValues.find(entry => entry.texts && entry.texts.some(t => t.type === 'html'))
     assert.ok(htmlTokenEntry, 'Slotted HTML token must be registered with type: "html"')

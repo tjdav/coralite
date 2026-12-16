@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { Window } from 'happy-dom'
 import { setupPageRuntime } from '../../../lib/client/element.js'
+import { createCoraliteElement, processHTMLTarget } from '../../../lib/client/utils/inject.js'
 
 describe('Page Client Runtime Execution', () => {
   let window
@@ -98,24 +99,49 @@ describe('Page Client Runtime Execution', () => {
     assert.ok(document.documentElement.getAttribute('style')?.includes('--page-count: 42'))
   })
 
-  it('injects imperative DOM helpers into serialized page client strings', async () => {
+  it('executes page client functions that use imperative DOM helpers', async () => {
     document.documentElement.innerHTML = '<head></head><body><div id="mount"></div></body>'
 
     const pageConfig = {
       route: { path: '/' },
-      client: `function client ({ root }) {
+      client: function client ({ root }) {
         const mount = root.querySelector('#mount')
         mount.innerHTML = processHTMLTarget(mount, '<span class="from-page-client">ok</span>')
         const el = createCoraliteElement('div')
         el.id = 'created-by-page-client'
         document.body.appendChild(el)
-      }`
+      }
     }
 
     await setupPageRuntime(pageConfig)
 
     assert.equal(document.querySelector('#mount .from-page-client').textContent, 'ok')
     assert.equal(document.querySelector('#created-by-page-client').tagName, 'DIV')
+  })
+
+  it('skips legacy string-serialized functions and warns once without evaluating them', async () => {
+    document.documentElement.innerHTML = '<head></head><body><p id="title">{{ greeting }}</p></body>'
+    const warnings = []
+    const originalWarn = console.warn
+    console.warn = (message) => {
+      warnings.push(message)
+    }
+
+    try {
+      await setupPageRuntime({
+        route: { path: '/' },
+        getters: {
+          greeting: 'function ({ state }) { return "legacy" }'
+        },
+        client: 'function client () { globalThis.__legacyPageClientRan = true }'
+      })
+    } finally {
+      console.warn = originalWarn
+    }
+
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /Rebuild the site/)
+    assert.equal(globalThis.__legacyPageClientRan, undefined)
   })
 
   it('preserves pre-rendered HTML on boot for type: html tokens and reactively updates innerHTML on flush', async () => {

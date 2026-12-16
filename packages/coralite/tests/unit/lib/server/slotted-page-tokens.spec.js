@@ -86,7 +86,7 @@ describe('slotted page tokens during SSR', () => {
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
     assert.ok(pageConfigMatch, 'page config should be present')
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
     assert.ok(tokenValues.some(entry => entry.texts && entry.texts.some(t => t.raw.includes('venueAddressLine'))), 'venueAddressLine should be registered in pageConfig.tokens')
     assert.ok(tokenValues.some(entry => entry.attrs && entry.attrs.href && entry.attrs.href.includes('directionsUrl')), 'directionsUrl should be registered in pageConfig.tokens')
@@ -126,7 +126,7 @@ describe('slotted page tokens during SSR', () => {
     assert.ok(markupOnly.includes('<c-token data-coralite-page-token='), 'bare text should be wrapped in c-token with page token marker')
 
     const pageConfigMatch = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
-    const pageConfig = JSON.parse(pageConfigMatch[1])
+    const pageConfig = Function(`return ${pageConfigMatch[1]}`)()
     const tokenValues = Object.values(pageConfig.tokens || {})
     assert.ok(tokenValues.some(entry => entry.texts && entry.texts.some(t => t.raw.includes('greeting'))), 'greeting should be registered in pageConfig.tokens')
   })

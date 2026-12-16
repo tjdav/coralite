@@ -82,6 +82,9 @@ const coralite = await createCoralite({
   pages: 'tests/fixtures/pages',
   output,
   mode,
+  csp: {
+    enabled: true
+  },
   assets: [
     {
       src: 'package.json',

@@ -1,65 +1,59 @@
-import { createReadOnlyProxy, normalizeStyleKey, isAsyncFunction, createCombinedSignal, normalizeFunction } from '../shared/core.js'
+import { createReadOnlyProxy, normalizeStyleKey, isAsyncFunction, createCombinedSignal } from '../shared/core.js'
 import { isDevRuntime } from '../utils/dev-mode.js'
 import { CoraliteError } from '../shared/errors.js'
 import { createIsoPluginProxy } from './utils/iso-plugin-proxy.js'
 import { applyDomBoundAttribute } from '../shared/tags.js'
 import { isBooleanCustomAttribute } from '../shared/attributes.js'
-import { createCoraliteElement, processHTML, processHTMLTarget } from './utils/inject.js'
-
-const PAGE_CLIENT_HELPERS = {
-  createCoraliteElement,
-  processHTML,
-  processHTMLTarget
-}
-
 
 /**
  * Initializes client-side reactivity, style bindings, getters, observers,
  * and client() controller execution for Coralite pages on document.documentElement.
  *
- * @param {Object} pageConfig - Page configuration containing state, getters, style, and client controller.
+ * @param {Object} pageRuntimePayload - Page runtime payload containing state, getters, style, and client controller.
  * @param {Function} [getClientContext] - Optional resolver function to retrieve client plugin context.
  * @returns {Promise<void>}
  */
-export async function setupPageRuntime (pageConfig, getClientContext) {
-  if (!pageConfig || typeof window === 'undefined' || typeof document === 'undefined') {
+export async function setupPageRuntime (pageRuntimePayload, getClientContext) {
+  if (!pageRuntimePayload || typeof window === 'undefined' || typeof document === 'undefined') {
     return
   }
   const hasReactivity = Boolean(
-    pageConfig.client
-    || (pageConfig.tokens && Object.keys(pageConfig.tokens).length > 0)
-    || (pageConfig.style && Object.keys(pageConfig.style).length > 0)
-    || (pageConfig.getters && Object.keys(pageConfig.getters).length > 0)
+    pageRuntimePayload.client
+    || (pageRuntimePayload.tokens && Object.keys(pageRuntimePayload.tokens).length > 0)
+    || (pageRuntimePayload.style && Object.keys(pageRuntimePayload.style).length > 0)
+    || (pageRuntimePayload.getters && Object.keys(pageRuntimePayload.getters).length > 0)
   )
   if (!hasReactivity) {
     return
   }
 
-  const parseFn = (fnOrStr, helpers = null) => {
-    if (typeof fnOrStr === 'function') {
-      return fnOrStr
+  let legacyStringWarningShown = false
+  const warnLegacyStringPayload = (field) => {
+    if (legacyStringWarningShown) {
+      return
     }
-    if (typeof fnOrStr === 'string' && fnOrStr.trim()) {
-      try {
-        const normalizedStr = normalizeFunction(fnOrStr.trim())
-        const helperNames = helpers ? Object.keys(helpers) : []
-        const helperArgs = helperNames.map((name) => helpers[name])
-        return new Function(...helperNames, `return (${normalizedStr})`)(...helperArgs)
-      } catch {
-        return null
-      }
+    legacyStringWarningShown = true
+    console.warn(`[Coralite] Page ${field} was received as a string instead of a function. Rebuild the site so the page runtime payload contains executable functions.`)
+  }
+  const looksLikeFunctionSource = (value) => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return false
     }
-    return null
+    if (trimmed.startsWith('function') || trimmed.startsWith('async function') || trimmed.includes('=>')) {
+      return true
+    }
+    return /^[A-Za-z_$][\w$]*\s*\([^)]*\)\s*\{/.test(trimmed)
   }
 
   const rootEl = document.documentElement
-  const stateTarget = { ...(pageConfig.state || {}) }
-  const getterFns = pageConfig.getters || {}
-  const styleFns = pageConfig.style || {}
+  const stateTarget = { ...(pageRuntimePayload.state || {}) }
+  const getterFns = pageRuntimePayload.getters || {}
+  const styleFns = pageRuntimePayload.style || {}
   /** @type {import('../../types/globals.js').CoraliteGlobalThis | null} */
   const win = typeof window !== 'undefined' ? window : null
   const runtimeState = win?.__coralite__?.state
-  const routeObj = runtimeState?.route || pageConfig.route || { path: (win && win.location ? win.location.pathname : '/') }
+  const routeObj = runtimeState?.route || pageRuntimePayload.route || { path: (win && win.location ? win.location.pathname : '/') }
 
   const observersMap = new Map()
   let isUpdatePending = false
@@ -104,8 +98,13 @@ export async function setupPageRuntime (pageConfig, getClientContext) {
       if (!normKey) {
         continue
       }
-      const parsedFn = parseFn(valOrFn)
-      const val = typeof parsedFn === 'function' ? parsedFn(pageStyleCtx) : valOrFn
+      let val = valOrFn
+      if (typeof valOrFn === 'function') {
+        val = valOrFn(pageStyleCtx)
+      } else if (typeof valOrFn === 'string' && looksLikeFunctionSource(valOrFn)) {
+        warnLegacyStringPayload(`style "${key}"`)
+        continue
+      }
       if (val !== null && val !== undefined && val !== false && val !== '') {
         rootEl.style.setProperty(normKey, String(val))
       } else {
@@ -114,7 +113,7 @@ export async function setupPageRuntime (pageConfig, getClientContext) {
     }
   }
 
-  const pageTokens = pageConfig.tokens || {}
+  const pageTokens = pageRuntimePayload.tokens || {}
 
   const renderTokenTemplate = (raw) => raw.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_, k) => {
     const val = resolveTokenVal(k)
@@ -276,8 +275,14 @@ export async function setupPageRuntime (pageConfig, getClientContext) {
   }
 
   for (const [key, rawGetterFn] of Object.entries(getterFns)) {
-    const getterFn = parseFn(rawGetterFn)
-    if (typeof getterFn === 'function') {
+    if (typeof rawGetterFn === 'string') {
+      if (rawGetterFn.trim()) {
+        warnLegacyStringPayload(`getter "${key}"`)
+      }
+      continue
+    }
+    if (typeof rawGetterFn === 'function') {
+      const getterFn = rawGetterFn
       if (isAsyncFunction(getterFn)) {
         Object.defineProperty(stateTarget, key, {
           get: () => {
@@ -354,7 +359,10 @@ export async function setupPageRuntime (pageConfig, getClientContext) {
   applyPageStyles()
   updatePageTokens(true)
 
-  const clientFn = parseFn(pageConfig.client, PAGE_CLIENT_HELPERS)
+  const clientFn = pageRuntimePayload.client
+  if (typeof clientFn === 'string' && clientFn.trim()) {
+    warnLegacyStringPayload('client controller')
+  }
   if (typeof clientFn === 'function') {
     const runtimePlugins = win?.__coralite__?.plugins
     const routerCtx = runtimePlugins?.router
