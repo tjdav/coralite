@@ -10,7 +10,7 @@ import xxhash from 'xxhash-wasm'
  * Bump whenever stored cache metadata becomes incompatible.
  * @type {number}
  */
-export const MANIFEST_VERSION = 2
+export const MANIFEST_VERSION = 3
 
 /** @type {XXHashAPI['h64Raw'] | undefined} */
 let hasher

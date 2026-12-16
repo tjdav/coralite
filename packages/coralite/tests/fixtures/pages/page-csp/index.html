@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Strict CSP Page</title>
+  <meta name="csp" content="true">
+</head>
+<body>
+  <h1 data-testid="csp-title">{{ title }}</h1>
+  <p data-testid="csp-count">{{ countLabel }}</p>
+  <button ref="increment" data-testid="csp-increment" type="button">{{ countLabel }}</button>
+  <p data-testid="csp-client" hidden>client idle</p>
+  <script type="module">
+    export function server () {
+      return { title: 'Strict CSP Page', count: 0 }
+    }
+
+    export const getters = {
+      countLabel: ({ state }) => `count: ${state.count}`
+    }
+
+    export const style = {
+      '--csp-count': ({ state }) => String(state.count)
+    }
+
+    export function client ({ state, refs, signal }) {
+      const output = document.querySelector('[data-testid="csp-client"]')
+      output.hidden = false
+      output.textContent = 'client ready'
+
+      refs('increment').addEventListener('click', () => {
+        state.count += 1
+        output.textContent = `client count: ${state.count}`
+      }, { signal })
+    }
+  </script>
+</body>
+</html>

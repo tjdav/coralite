@@ -5,7 +5,7 @@ import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import { createTestProject } from '../utils/project.js'
 import { virtualPagePlugin } from '../utils/virtual-page-plugin.js'
 
-const MANIFEST_VERSION = 2
+const MANIFEST_VERSION = 3
 
 /**
  * Builds the page source used by the data-driven dynamic tests.

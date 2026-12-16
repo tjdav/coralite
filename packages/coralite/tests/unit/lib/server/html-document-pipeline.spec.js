@@ -60,7 +60,7 @@ describe('HTML document pipeline and coralite-ignore', () => {
 
   function extractPageConfig (html) {
     const match = html.match(/coralite\.config\.page = Object\.assign\(\s*\{\},\s*coralite\.config\.page \|\| \{\},\s*(\{[\s\S]*?\})\s*\);/)
-    return match ? JSON.parse(match[1]) : null
+    return match ? Function(`return ${match[1]}`)() : null
   }
 
   it('removes the page controller, keeps normal scripts, and honours coralite-ignore in production', async () => {

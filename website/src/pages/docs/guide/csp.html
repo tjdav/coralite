@@ -41,6 +41,8 @@
 
             <p>Coralite provides first-class, build-time and runtime CSP integration. The framework automatically tracks and secures all framework-injected elements—including hydration runtimes, component scripts, import maps, scoped component styles, and development live-reload connections—without requiring developer manual intervention.</p>
 
+            <p>Coralite serializes page getters, style functions, and client controllers as static function code inside the generated page module script. Strict <code>script-src</code> policies therefore work without <code>'unsafe-eval'</code>; pair the policy with generated hashes, a nonce, or external scripts as described below.</p>
+
             <h2 id="quick-setup">Quick Setup</h2>
 
             <p>To enable Content Security Policy in your Coralite project, declare the <code>csp</code> configuration block in your <code>coralite.config.js</code> file using <code>defineConfig</code>:</p>

@@ -68,7 +68,7 @@ describe('Hydration Ordering & Merge Semantics (E2E-3)', () => {
       sharedChunkPath: 'coralite-runtime.js',
       hydrationData: JSON.stringify({ user: { id: 100 } }),
       instanceCounters: JSON.stringify({ 'my-comp': 1 }),
-      pageConfig: JSON.stringify({ title: 'Hydration Ordering' })
+      pageRuntimePayload: JSON.stringify({ title: 'Hydration Ordering' })
     })
 
     const hydrationAssignIdx = code.indexOf('coralite.state.hydration = Object.assign(')
@@ -83,14 +83,14 @@ describe('Hydration Ordering & Merge Semantics (E2E-3)', () => {
 
     assert.ok(countersAssignIdx < promiseAllIdx, 'instanceCounters Object.assign must appear before await Promise.all')
     assert.ok(hydrationAssignIdx < promiseAllIdx, 'hydrationData Object.assign must appear before await Promise.all')
-    assert.ok(pageConfigAssignIdx < promiseAllIdx, 'pageConfig Object.assign must appear before await Promise.all')
+    assert.ok(pageConfigAssignIdx < promiseAllIdx, 'pageRuntimePayload Object.assign must appear before await Promise.all')
   })
 
-  it('generateClientRuntime places the null pageConfig fallback before await Promise.all', () => {
+  it('generateClientRuntime places the null pageRuntimePayload fallback before await Promise.all', () => {
     const code = generateClientRuntime({
       base: '/',
       sharedChunkPath: 'coralite-runtime.js',
-      pageConfig: 'null'
+      pageRuntimePayload: 'null'
     })
 
     const pageConfigFallbackIdx = code.indexOf('coralite.config.page = coralite.config.page || null')

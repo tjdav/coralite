@@ -3076,39 +3076,40 @@ export function createRenderer ({
         : []
 
       const hasHydrationEntries = Object.keys(hydrationData).length > 0
-      let pageConfigObj = null
+      let pageRuntimePayload = null
       if (hasPageClientReactivity || isFallbackRender || hasHydrationEntries) {
-        const gettersSource = {}
+        const pageGetters = {}
         if (pageExports && pageExports.getters && typeof pageExports.getters === 'object') {
           for (const [k, v] of Object.entries(pageExports.getters)) {
             if (typeof v === 'function') {
-              gettersSource[k] = v.toString()
+              pageGetters[k] = v
             }
           }
         }
-        const styleSource = {}
+        const pageStyle = {}
         if (pageExports && pageExports.style && typeof pageExports.style === 'object') {
           for (const [k, v] of Object.entries(pageExports.style)) {
-            styleSource[k] = typeof v === 'function' ? v.toString() : v
+            pageStyle[k] = v
           }
         }
 
-        let serializedPageClient = null
+        let pageClientFunction = null
         if (!isFallbackRender && pageExports && pageExports.client) {
           const pageClientSource = pageClientTransform
             ? pageClientTransform.code
             : normalizeFunction(pageExports.client)
-          serializedPageClient = extractScriptStylesheets(pageClientSource, {
+          const transformedPageClient = extractScriptStylesheets(pageClientSource, {
             filePath: pageItem.path?.pathname,
             allowAllFunctions: true
           }).code
+          pageClientFunction = createSerializedFunction(transformedPageClient)
         }
-        pageConfigObj = {
+        pageRuntimePayload = {
           state: normalizeObjectFunctions(pageStateSnapshot, astTransformer),
           route: routeObj,
-          getters: gettersSource,
-          style: styleSource,
-          client: serializedPageClient,
+          getters: pageGetters,
+          style: pageStyle,
+          client: pageClientFunction,
           tokens: isFallbackRender ? {} : pageTokenTemplates
         }
       }
@@ -3121,7 +3122,7 @@ export function createRenderer ({
         hydrationData: serialize(hydrationData),
         routeData: routeObj ? serialize(routeObj) : 'undefined',
         viewTransitions: Boolean(normalizedOptions.viewTransitions),
-        pageConfig: pageConfigObj ? serialize(pageConfigObj) : 'null',
+        pageRuntimePayload: pageRuntimePayload ? serialize(pageRuntimePayload) : 'null',
         mode: normalizedOptions.mode,
         reconcile: normalizedOptions.reconcile,
         listStrategy: normalizedOptions.listStrategy,
@@ -4628,6 +4629,20 @@ function createHydrationPageDescriptor (page) {
     }
   }
   return descriptor
+}
+
+/**
+ * Wraps transformed page client source in a function value so
+ * serialize-javascript emits it as a function literal with safe escaping.
+ *
+ * @param {string} source - Transformed page client function source.
+ * @returns {Function} Function value whose toString() returns the source.
+ */
+function createSerializedFunction (source) {
+  const fn = function () {
+  }
+  fn.toString = () => source
+  return fn
 }
 
 /**

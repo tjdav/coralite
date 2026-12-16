@@ -9,7 +9,7 @@
  * @param {string} [options.hydrationData='{}'] - Serialized component instance hydration data.
  * @param {string} [options.routeData='undefined'] - Serialized active route object.
  * @param {boolean} [options.viewTransitions=false] - Whether View Transitions are enabled for SPA navigation.
- * @param {string} [options.pageConfig='null'] - Serialized page configuration object.
+ * @param {string} [options.pageRuntimePayload='null'] - Serialized page runtime payload object.
  * @param {string} [options.mode='production'] - Build mode.
  * @param {'full' | 'minimal'} [options.reconcile='full'] - Legacy reconcile mode fallback.
  * @param {'full' | 'minimal'} [options.listStrategy='full'] - List reconciliation strategy.
@@ -26,7 +26,7 @@ export function generateClientRuntime ({
   hydrationData = '{}',
   routeData = 'undefined',
   viewTransitions = false,
-  pageConfig = 'null',
+  pageRuntimePayload = 'null',
   mode = 'production',
   reconcile = 'full',
   listStrategy,
@@ -38,8 +38,8 @@ export function generateClientRuntime ({
   const shouldStripTestId = mode === 'production' && !preserveTestId && process.env.CORALITE_PRESERVE_TESTID !== 'true'
   const isProd = mode === 'production'
   const sharedImports = isProd
-    ? 'getClientContext, createCoraliteClass, globalClientHooks, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML'
-    : 'getClientContext, createCoraliteClass, globalClientHooks, setupDevTools, registerDevToolsComponent, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML'
+    ? 'getClientContext, createCoraliteClass, globalClientHooks, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget'
+    : 'getClientContext, createCoraliteClass, globalClientHooks, setupDevTools, registerDevToolsComponent, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget'
   const localeImportBinding = localeChunkPath ? ',\n    { default: localePluginConfig }' : ''
   const localeImportSource = localeChunkPath ? `,\n    import('${base}assets/js/${localeChunkPath}')` : ''
   const initPluginsArgument = localeChunkPath ? 'localePluginConfig' : ''
@@ -64,10 +64,10 @@ export function generateClientRuntime ({
   if (coralite.config.viewTransitions === undefined) {
     coralite.config.viewTransitions = ${Boolean(viewTransitions)};
   }
-  ${pageConfig !== 'null' ? `coralite.config.page = Object.assign(
+  ${pageRuntimePayload !== 'null' ? `coralite.config.page = Object.assign(
     {},
     coralite.config.page || {},
-    ${pageConfig}
+    ${pageRuntimePayload}
   );` : `coralite.config.page = coralite.config.page || null;`}
 
   coralite.state.counters = Object.assign(

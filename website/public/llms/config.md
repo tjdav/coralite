@@ -77,6 +77,8 @@ export default defineConfig({
 })
 ```
 
+CSP note: Coralite serializes page getters, style functions, and client controllers as static function code in the generated page module script. Strict `script-src` policies do not require `'unsafe-eval'`; pair them with generated hashes, a nonce, or external scripts.
+
 ## 3. Test Fixtures & Production Exclusions
 
 - `fixtures: 'tests/fixtures'` isolates component test fixtures outside `src/pages/` and `src/components/` (supporting `{ pages, components, prefix }`).
