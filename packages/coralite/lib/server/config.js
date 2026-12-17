@@ -265,6 +265,99 @@ export function defineConfig (options, { onError } = {}) {
     if (options.server.host !== undefined && typeof options.server.host !== 'string') {
       throw new CoraliteError('Config property "server.host" must be a string')
     }
+
+    if (options.server.proxy !== undefined) {
+      const proxy = options.server.proxy
+      if (typeof proxy !== 'object' || proxy === null || Array.isArray(proxy)) {
+        throw new CoraliteError('Config property "server.proxy" must be an object')
+      }
+
+      const normalizedPrefixes = new Map()
+      const validProxyKeys = new Set(['target', 'changeOrigin', 'secure', 'ws', 'rewrite', 'headers', 'timeout'])
+      const validTargetProtocols = ['http:', 'https:', 'ws:', 'wss:']
+
+      for (const [prefix, rawProxyEntry] of Object.entries(proxy)) {
+        if (typeof prefix !== 'string' || prefix.trim() === '') {
+          throw new CoraliteError('Config property "server.proxy" keys must be non-empty strings')
+        }
+        if (!prefix.startsWith('/')) {
+          throw new CoraliteError(`Config property "server.proxy" key "${prefix}" must start with "/"`)
+        }
+        if (prefix.includes('?') || prefix.includes('#')) {
+          throw new CoraliteError(`Config property "server.proxy" key "${prefix}" must not include a query string or hash`)
+        }
+
+        const normalizedPrefix = prefix.length > 1 ? (prefix.replace(/\/+$/, '') || '/') : prefix
+        if (normalizedPrefixes.has(normalizedPrefix)) {
+          throw new CoraliteError(`Config property "server.proxy" contains duplicate prefix "${prefix}" (conflicts with "${normalizedPrefixes.get(normalizedPrefix)}")`)
+        }
+        normalizedPrefixes.set(normalizedPrefix, prefix)
+
+        const entryPath = `server.proxy["${prefix}"]`
+        let entry
+        if (typeof rawProxyEntry === 'string') {
+          if (rawProxyEntry.trim() === '') {
+            throw new CoraliteError(`Config property "${entryPath}" must be a non-empty target URL string`)
+          }
+          entry = { target: rawProxyEntry }
+        } else if (typeof rawProxyEntry === 'object' && rawProxyEntry !== null && !Array.isArray(rawProxyEntry)) {
+          entry = rawProxyEntry
+        } else {
+          throw new CoraliteError(`Config property "${entryPath}" must be a target URL string or an object`)
+        }
+
+        for (const key of Object.keys(entry)) {
+          if (!validProxyKeys.has(key)) {
+            throw new CoraliteError(`Unknown key "${key}" in "${entryPath}". Valid keys are: target, changeOrigin, secure, ws, rewrite, headers, timeout`)
+          }
+        }
+
+        if (typeof entry.target !== 'string' || entry.target.trim() === '') {
+          throw new CoraliteError(`Config property "${entryPath}.target" must be a non-empty string`)
+        }
+
+        let parsedTarget
+        try {
+          parsedTarget = new URL(entry.target)
+        } catch {
+          throw new CoraliteError(`Config property "${entryPath}.target" must be a valid URL`)
+        }
+        if (!validTargetProtocols.includes(parsedTarget.protocol)) {
+          throw new CoraliteError(`Config property "${entryPath}.target" must use http:, https:, ws:, or wss:`)
+        }
+        if (parsedTarget.search !== '' || parsedTarget.hash !== '' || entry.target.includes('?') || entry.target.includes('#')) {
+          throw new CoraliteError(`Config property "${entryPath}.target" must not include a query string or hash`)
+        }
+
+        for (const key of ['changeOrigin', 'secure', 'ws']) {
+          if (entry[key] !== undefined && typeof entry[key] !== 'boolean') {
+            throw new CoraliteError(`Config property "${entryPath}.${key}" must be a boolean`)
+          }
+        }
+
+        if (entry.rewrite !== undefined && typeof entry.rewrite !== 'function') {
+          throw new CoraliteError(`Config property "${entryPath}.rewrite" must be a function`)
+        }
+
+        if (entry.headers !== undefined) {
+          if (typeof entry.headers !== 'object' || entry.headers === null || Array.isArray(entry.headers)) {
+            throw new CoraliteError(`Config property "${entryPath}.headers" must be an object`)
+          }
+          for (const [name, value] of Object.entries(entry.headers)) {
+            if (name.trim() === '') {
+              throw new CoraliteError(`Config property "${entryPath}.headers" must not contain empty header names`)
+            }
+            if (typeof value !== 'string') {
+              throw new CoraliteError(`Config property "${entryPath}.headers.${name}" must be a string`)
+            }
+          }
+        }
+
+        if (entry.timeout !== undefined && (typeof entry.timeout !== 'number' || !Number.isFinite(entry.timeout) || entry.timeout <= 0)) {
+          throw new CoraliteError(`Config property "${entryPath}.timeout" must be a positive number`)
+        }
+      }
+    }
   }
 
   if (options.dev !== undefined) {

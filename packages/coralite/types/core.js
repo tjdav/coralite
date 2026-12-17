@@ -178,11 +178,31 @@
  * @property {number} [manifestShards] - Experimental hash buckets for sharded manifest storage; 1 keeps a single compact JSON file. Current benchmarks show no wall-clock benefit over the compact default.
  * @property {CoraliteI18nConfig} [i18n] - Locale chunks for plugin client config overrides.
  * @property {CoralitePath} [path] - Internal path mapping.
- * @property {{ port?: number, host?: string }} [server] - Script-specific server options.
+ * @property {{ port?: number, host?: string, proxy?: CoraliteProxyConfig }} [server] - Development server options. `proxy` is ignored by production builds.
  * @property {CoraliteDevConfig} [dev] - Development-server route and cache controls.
  * @property {{ input?: string[], processors?: Object }} [styles] - Script-specific styles options.
  * @property {{ concurrency?: number, manifestShards?: number, workers?: number|'auto' }} [build] - Script-specific build options. `workers` renders large production builds across worker threads (default: 1).
  * @property {Record<string, any>} [store] - Global store config shape and initial values.
+ */
+
+/**
+ * Options for one development server proxy prefix.
+ *
+ * @typedef {Object} CoraliteProxyEntry
+ * @property {string} target - Upstream origin, optionally with a base pathname (http:, https:, ws:, or wss: URL).
+ * @property {boolean} [changeOrigin=false] - Rewrite the upstream Host header to the target host.
+ * @property {boolean} [secure=true] - Verify upstream TLS certificates.
+ * @property {boolean} [ws=false] - Also proxy WebSocket upgrade requests matching this prefix.
+ * @property {(path: string) => string} [rewrite] - Synchronous rewrite for the request path including query.
+ * @property {Record<string, string>} [headers] - Extra headers sent upstream.
+ * @property {number} [timeout] - Upstream inactivity timeout in milliseconds for HTTP proxy requests.
+ */
+
+/**
+ * Development server proxy table keyed by path prefix. Values may be a target
+ * URL string shorthand or a full proxy entry.
+ *
+ * @typedef {Record<string, string | CoraliteProxyEntry>} CoraliteProxyConfig
  */
 
 /**

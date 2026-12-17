@@ -1170,12 +1170,26 @@ export default defineConfig({
     hashAlgorithm: 'sha256'
   },
   server: {
-    port: 3000
+    port: 3000,
+    host: 'localhost',
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080/backend',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': {
+        target: 'ws://localhost:8080',
+        ws: true
+      },
+      '/media': 'http://localhost:9000'
+    }
   }
 })
 ```
 
 - **`plugins`**: Array of Coralite plugin objects defined via `definePlugin(...)`. Injected into `server()` and `client()` handlers of components and pages.
+- **`server`**: Options for the servers started by `coralite dev` and `coralite test`; ignored by production builds (`coralite build`). `port` sets the starting port (default `3000`), `host` sets the bind address (default all interfaces), and `proxy` forwards HTTP and WebSocket requests to upstream targets. Proxy keys are path prefixes matched by path segment with the longest prefix winning; `/` is a catch-all, trailing slashes normalize except `/`, duplicate normalized prefixes and unknown option keys are rejected by `defineConfig`, and `/__coralite/*` is never proxied even under `/`. Each proxy value is either a target URL string shorthand or `{ target, changeOrigin=false, secure=true, ws=false, rewrite, headers, timeout }`: `target` must be an absolute `http:`, `https:`, `ws:`, or `wss:` URL with an optional base pathname (no query/hash; `ws`/`wss` normalize to HTTP/HTTPS transports); `changeOrigin` rewrites upstream `Host` to the target host unless explicit `headers.Host` is set; `secure: false` disables upstream TLS certificate verification; `ws: true` opts the prefix into WebSocket upgrade proxying; synchronous `rewrite(path)` receives the path including query and must return a `/`-prefixed path (throwing or invalid results log an error and return `500` without page fallthrough); `headers` is a `Record<string, string>` merged case-insensitively over incoming headers; `timeout` is a positive upstream inactivity timeout in milliseconds for HTTP proxy requests (no default; expiry returns `504` or terminates an in-progress stream; WebSocket tunnels are not timed out). Matched requests proxy before static files, `public/`, and page routes. Unmatched WebSocket upgrades and upgrades matching a non-`ws` entry receive `HTTP/1.1 404 Not Found` and close; upgrade errors destroy the socket and log a warning. Upstream HTTP failures return `502 Bad Gateway`, timeouts return `504 Gateway Timeout`, and warnings are logged without crashing the server. Proxy entries hot-reload when `coralite.config.js` changes. Guide: https://coralite.dev/docs/guide/proxying/ — Reference: https://coralite.dev/docs/reference/config/#server-options .
 
 ---
 

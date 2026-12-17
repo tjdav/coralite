@@ -189,6 +189,71 @@ export default defineConfig({
 
             <p><code>paths({ app })</code> can also return fewer entries when <code>app.options.mode === 'development'</code>; that keeps the authoring-level route set small without configuring a global filter.</p>
 
+            <h2 id="server-options">Server options</h2>
+
+            <p>The <code>server</code> block configures the servers started by <code>coralite dev</code> and <code>coralite test</code>. Production builds ignore it. Use <code>proxy</code> to forward matching HTTP and WebSocket requests to a backend during development and E2E tests.</p>
+
+            <code-block language="javascript" filename="coralite.config.js">
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  // ...
+  server: {
+    port: 3000,
+    host: 'localhost',
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      },
+      '/socket': {
+        target: 'ws://localhost:8080',
+        ws: true
+      },
+      '/media': 'http://localhost:9000'
+    }
+  }
+})
+            </code-block>
+
+            <div tabindex="0" role="region" aria-label="Scrollable table" class="docs-table-wrap">
+                <table class="docs-table">
+                <thead>
+                  <tr>
+                <th scope="col">Option</th>
+                <th scope="col">Type</th>
+                <th scope="col">Default</th>
+                <th scope="col">Description</th>
+              </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                <td><code>port</code></td>
+                <td><code>number</code></td>
+                <td><code>3000</code></td>
+                <td>Starting port for <code>coralite dev</code> and <code>coralite test</code>. If the port is busy, the server searches nearby ports.</td>
+              </tr>
+                  <tr>
+                <td><code>host</code></td>
+                <td><code>string</code></td>
+                <td>all interfaces</td>
+                <td>Hostname or IP address to bind when starting the dev or test server.</td>
+              </tr>
+                  <tr>
+                <td><code>proxy</code></td>
+                <td><code>Record&lt;string, string | ProxyEntry&gt;</code></td>
+                <td>none</td>
+                <td>Map of path prefixes to upstream targets. String values are shorthand for <code>{ target }</code>. Entries are replaced live when <code>coralite.config.js</code> changes.</td>
+              </tr>
+                </tbody>
+                </table>
+              </div>
+
+            <p>Proxy keys use path-segment prefix matching and the longest matching prefix wins; <code>/</code> is a catch-all. Matched requests are proxied before static files, <code>public/</code>, and page routes, while <code>/__coralite/*</code> is never proxied. Proxy entries support <code>target</code> (<code>http:</code>, <code>https:</code>, <code>ws:</code>, or <code>wss:</code>, optionally with a base pathname), <code>changeOrigin</code> (default <code>false</code>), <code>secure</code> (default <code>true</code>), <code>ws</code> (default <code>false</code>), synchronous <code>rewrite(path)</code>, string-valued <code>headers</code>, and an HTTP upstream inactivity <code>timeout</code> in milliseconds. Upstream failures return <code>502</code>, timeouts return <code>504</code>, rewrite failures return <code>500</code>, and unmatched WebSocket upgrades receive <code>404</code>. Invalid prefixes, targets, option keys, and duplicate normalized prefixes are rejected by <code>defineConfig</code>.</p>
+
+            <p>See the <a href="/docs/guide/proxying/">Proxying API Requests guide</a> for examples, WebSocket setup, error handling, and production deployment notes.</p>
+
             <h2 id="4-extended-options">4. Extended Options</h2>
 
             <p>Extended configuration options allow declaring global store state, injecting stylesheets, registering plugins, and setting Content Security Policies:</p>
@@ -331,6 +396,7 @@ export default defineConfig({
         <a href="#2-required-keys">2. Required Keys</a>
         <a href="#3-core-options">3. Core Options</a>
         <a href="#development-server-options">Development server options</a>
+        <a href="#server-options">Server options</a>
         <a href="#4-extended-options">4. Extended Options</a>
         <a href="#5-asset-injection">5. Asset Injection</a>
         <a href="#6-test-fixtures-page-exclusions">6. Test Fixtures &amp; Page Exclusions</a>

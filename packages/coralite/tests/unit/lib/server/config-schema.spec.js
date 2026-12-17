@@ -524,4 +524,209 @@ describe('config-schema.spec.js - Unified config schema validation', () => {
       assert.deepStrictEqual(config.exclude, ['**/__test__/**'])
     })
   })
+
+  describe('server.proxy validation', () => {
+    const baseConfig = {
+      output: 'dist',
+      components: 'components',
+      pages: 'pages'
+    }
+
+    it('accepts string shorthand and full proxy entries', () => {
+      const rewrite = path => path.replace(/^\/api/, '')
+      const config = defineConfig({
+        ...baseConfig,
+        server: {
+          proxy: {
+            '/api': {
+              target: 'http://localhost:8080',
+              changeOrigin: true,
+              secure: false,
+              ws: true,
+              rewrite,
+              headers: {
+                'x-api-key': 'secret'
+              },
+              timeout: 5000
+            },
+            '/media/': 'https://cdn.example.com/assets',
+            '/socket': {
+              target: 'wss://socket.example.com',
+              ws: true
+            },
+            '/': 'http://localhost:9000'
+          }
+        }
+      })
+
+      assert.deepStrictEqual(config.server.proxy, {
+        '/api': {
+          target: 'http://localhost:8080',
+          changeOrigin: true,
+          secure: false,
+          ws: true,
+          rewrite,
+          headers: {
+            'x-api-key': 'secret'
+          },
+          timeout: 5000
+        },
+        '/media/': 'https://cdn.example.com/assets',
+        '/socket': {
+          target: 'wss://socket.example.com',
+          ws: true
+        },
+        '/': 'http://localhost:9000'
+      })
+    })
+
+    it('rejects non-object proxy configuration', () => {
+      for (const proxy of [null, [], 'http://localhost:8080', 123]) {
+        assert.throws(
+          () => defineConfig({
+            ...baseConfig,
+            server: { proxy }
+          }),
+          /Config property "server\.proxy" must be an object/
+        )
+      }
+    })
+
+    it('rejects invalid prefixes and duplicate normalized prefixes', () => {
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { api: 'http://localhost:8080' } }
+        }),
+        /Config property "server\.proxy" key "api" must start with "\/"/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api?x=1': 'http://localhost:8080' } }
+        }),
+        /must not include a query string or hash/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': 'http://localhost:8080',
+              '/api/': 'http://localhost:8081'
+            }
+          }
+        }),
+        /contains duplicate prefix "\/api\/" \(conflicts with "\/api"\)/
+      )
+    })
+
+    it('rejects invalid entry values, targets, and option types', () => {
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api': '' } }
+        }),
+        /must be a non-empty target URL string/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api': null } }
+        }),
+        /must be a target URL string or an object/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api': { target: 'not a url' } } }
+        }),
+        /must be a valid URL/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api': { target: 'ftp://localhost:21' } } }
+        }),
+        /must use http:, https:, ws:, or wss:/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: { proxy: { '/api': { target: 'http://localhost:8080?x=1' } } }
+        }),
+        /must not include a query string or hash/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': {
+                target: 'http://localhost:8080',
+                unknown: true
+              }
+            }
+          }
+        }),
+        /Unknown key "unknown" in "server\.proxy\["\/api"\]"/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': {
+                target: 'http://localhost:8080',
+                ws: 'yes'
+              }
+            }
+          }
+        }),
+        /Config property "server\.proxy\["\/api"\]\.ws" must be a boolean/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': {
+                target: 'http://localhost:8080',
+                rewrite: 'strip'
+              }
+            }
+          }
+        }),
+        /\.rewrite" must be a function/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': {
+                target: 'http://localhost:8080',
+                headers: { 'x-test': 1 }
+              }
+            }
+          }
+        }),
+        /\.headers\.x-test" must be a string/
+      )
+      assert.throws(
+        () => defineConfig({
+          ...baseConfig,
+          server: {
+            proxy: {
+              '/api': {
+                target: 'http://localhost:8080',
+                timeout: 0
+              }
+            }
+          }
+        }),
+        /\.timeout" must be a positive number/
+      )
+    })
+  })
 })

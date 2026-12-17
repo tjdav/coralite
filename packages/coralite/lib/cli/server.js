@@ -13,6 +13,7 @@ import { applyDevRouteLimits } from '../server/route.js'
 import { copyStaticAssets } from '../../plugins/static-assets.js'
 import portfinder from 'portfinder'
 import { createPageCache } from './page-cache.js'
+import { createProxyRouter } from './proxy.js'
 
 /**
  * @import {CoraliteConfig, CoraliteCliOptions} from '../../types/index.js'
@@ -366,6 +367,7 @@ export async function resolveSource (reqPath, extension, config, coralite, memor
 async function server (config, options, runMode = 'dev') {
   try {
     const app = express()
+    const proxyRouter = createProxyRouter()
     let startPort = 3000
 
     if (config.server?.port && !isNaN(config.server.port)) {
@@ -827,6 +829,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
       }
       displayInfo('Initializing Coralite...')
 
+      proxyRouter.update(currentConfig.server?.proxy)
       pageCache.setMaxEntries(currentConfig.dev?.maxCacheEntries ?? 256)
       pageCache.clear()
       emittedAssets.clear()
@@ -977,6 +980,8 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
 
       next()
     })
+
+    app.use(proxyRouter.middleware)
 
     const staticOptions = {
       cacheControl: false,
@@ -1260,9 +1265,15 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
 
                 if (freshConfigModule.default) {
                   currentConfig = defineConfig(freshConfigModule.default)
+                  const reloadedServerProxy = currentConfig.server?.proxy
                   currentConfig.output = config.output
                   currentConfig.cacheDir = config.cacheDir
-                  currentConfig.server = config.server
+                  const preservedServer = { ...(config.server || {}) }
+                  delete preservedServer.proxy
+                  currentConfig.server = preservedServer
+                  if (reloadedServerProxy !== undefined) {
+                    currentConfig.server.proxy = reloadedServerProxy
+                  }
 
                   // Re-initialize Coralite with new config
                   await initCoralite()
@@ -1377,7 +1388,7 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
       stopPort: startPort + 333
     })
 
-    const listener = app.listen(port, () => {
+    const onListening = () => {
       // @ts-ignore
       const netAccess = localAccess({ port })
       const PAD = '  '
@@ -1387,6 +1398,15 @@ The dev asset cache is stale. Restart the dev server or remove ${JSON.stringify(
       process.stdout.write(PAD + `${colours.bold('- Local:')}      ${netAccess.local}\n\n`)
       process.stdout.write(PAD + `${colours.bold('- Network:')}    ${netAccess.network}\n\n`)
       process.stdout.write(border + colours.inverse(' LOGS ') + border + '\n\n')
+    }
+
+    const listenHost = currentConfig.server?.host
+    const listener = listenHost
+      ? app.listen(port, listenHost, onListening)
+      : app.listen(port, onListening)
+
+    listener.on('upgrade', (req, socket, head) => {
+      proxyRouter.handleUpgrade(req, socket, head)
     })
 
     const gracefulShutdown = () => {

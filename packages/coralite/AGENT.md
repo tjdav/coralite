@@ -11,7 +11,7 @@ Directory boundary responsibilities under `lib/`:
 - `lib/client/`: Web Components custom element base class, browser hydration runtime, reactive state updates, and client plugin runner. Zero Node.js dependencies allowed in client bundle.
 - `lib/shared/`: Isomorphic utilities, AST helpers, schema definitions, and token parsers shared between server and client runtimes.
 - `lib/validator/`: Build-time validation passes, diagnostic emitters, and code fixers for template, script, and config verification.
-- `lib/cli/`: CLI commands, runner scripts, and dev server orchestration.
+- `lib/cli/`: CLI commands, runner scripts, and dev server orchestration. Development/test server proxying (`server.proxy`) lives in `lib/cli/proxy.js` (backed by `http-proxy-3`), with config validation in `lib/server/config.js` and types in `types/core.js`. Keep the proxy guide, configuration reference, LLM docs, and create-coralite agent templates in sync when proxy semantics change.
 
 ## 3. Authoring invariants
 
