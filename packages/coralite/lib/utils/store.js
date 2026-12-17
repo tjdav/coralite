@@ -87,10 +87,9 @@ export function createStore (defaults = {}) {
         }
       }
 
-      const sig = signals.get(keyOrCallback)
-      if (!sig) {
-        throw new CoraliteError(`store.subscribe: unknown key "${keyOrCallback}" - declare it in the store defaults or assign it before subscribing`)
-      }
+      // Match write semantics: assigning to an undeclared key creates it, so
+      // subscribing must create the same signal instead of rejecting the key.
+      const sig = ensureSignal(keyOrCallback, undefined)
 
       const wrapped = wrapSubscriber(callback, keyOrCallback)
       return sig.subscribe(wrapped)
