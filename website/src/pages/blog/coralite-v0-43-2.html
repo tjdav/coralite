@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v0.43.2 Released: What Changed in 0.43.2"
+    description="Coralite v0.43.2: implement tree-shakable DevTools registry and update docs"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-07-25"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v0.43.2 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v0.43.2 Released</h1>
+        <p class="subhead">Coralite v0.43.2: implement tree-shakable DevTools registry and update docs</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">July 25, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v0.43.2 shipped on July 25, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v0-43-2">changelog entry for v0.43.2</a>.</p>
+
+<p><strong>Summary:</strong> 11 commits</p>
+<h2 id="features">✨ Features</h2>
+<ul>
+  <li>implement tree-shakable DevTools registry and update docs (<a href="https://codeberg.org/tjdavid/coralite/commit/f5ff8a6c80c20bba848d6d269d1cfb356f8b5699">f5ff8a6</a>)</li>
+  <li>Enhance component validation metrics and strict failure reporting (<a href="https://codeberg.org/tjdavid/coralite/commit/a1cb414c9ca900725f2f667cd4dd3e219a58e5df">a1cb414</a>)</li>
+  <li>Implement plugin validation CLI command and logic (plugins) (<a href="https://codeberg.org/tjdavid/coralite/commit/960396bc865605ede1ef996d98a7ccd06a4b2774">960396b</a>)</li>
+  <li>Rename 'check' command to 'validate-components' for better clarity (coralite) (<a href="https://codeberg.org/tjdavid/coralite/commit/12489fb43616f1e28ed15ba9f8a4d2936a66ec06">12489fb</a>)</li>
+  <li>Introduce detailed types for component analysis results (analyser) (<a href="https://codeberg.org/tjdavid/coralite/commit/4be58378faf563b5e7b31ae5ce2703d2e733c96e">4be5837</a>)</li>
+  <li>add component code coverage analyser and check command (cli) (<a href="https://codeberg.org/tjdavid/coralite/commit/cacbd08f80d3102ffcef8c9b56df06a943db5f33">cacbd08</a>)</li>
+</ul>
+<h2 id="bug-fixes">🐛 Bug Fixes</h2>
+<ul>
+  <li>hydration signaling for production environments (<a href="https://codeberg.org/tjdavid/coralite/commit/5cd42d0d5b55c0589ae78ad332c93d7bc01cae06">5cd42d0</a>)</li>
+</ul>
+<h2 id="documentation">📚 Documentation</h2>
+<ul>
+  <li>update README with detailed feature descriptions and improved clarity (<a href="https://codeberg.org/tjdavid/coralite/commit/31868fe9744839f5211c55e1276c42971151c8bf">31868fe</a>)</li>
+</ul>
+<h2 id="code-refactoring">♻️ Code Refactoring</h2>
+<ul>
+  <li>standardize default server port to 3000 (server) (<a href="https://codeberg.org/tjdavid/coralite/commit/cb1832c584033b18c08be740c6519cdef5b7396f">cb1832c</a>)</li>
+  <li>Switch component analysis to component validation (<a href="https://codeberg.org/tjdavid/coralite/commit/1ade3890ab2f2bdc12436d06b4191deff1012238">1ade389</a>)</li>
+</ul>
+<h2 id="tests">✅ Tests</h2>
+<ul>
+  <li>update test server port to 3862 to prevent dev server conflict (scripts) (<a href="https://codeberg.org/tjdavid/coralite/commit/c6f7d69a006e46e603ba058b2818a484311d4b8c">c6f7d69</a>)</li>
+</ul>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v0-43-2">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
