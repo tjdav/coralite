@@ -65,7 +65,8 @@ import { applyAstBoundAttribute } from '../shared/tags.js'
 import { resolvePageMetaDefaults } from '../shared/page-meta.js'
 import { checkFileChange, hash, MANIFEST_VERSION } from './utils/manifest.js'
 import { createPageCacheKey, shouldSkipPage } from './utils/cache-key.js'
-import { createManifestStore } from './utils/manifest-store.js'
+import { createConfigFingerprint, serializeConfigSnapshot } from './utils/config-fingerprint.js'
+import { createEmptyManifest, createManifestStore } from './utils/manifest-store.js'
 import {
   isCoraliteElement,
   isCoraliteNode,
@@ -283,6 +284,11 @@ export function createRenderer ({
   const sriDigestCache = new Map()
   const inFlightCss = new Map()
   const parsedTemplateCache = createLRUCache({ maxEntries: 32 })
+  // Snapshot config once, before any build mutates option arrays (for example
+  // externalStyles accumulates generated stylesheets during a build). Hashing
+  // is deferred because the hasher is initialized after the renderer is created.
+  const configSnapshot = serializeConfigSnapshot(normalizedOptions)
+  let configFingerprint = null
   let activeBuilds = 0
   /** @type {any} */
   let globalScriptResult = null
@@ -3526,7 +3532,21 @@ export function createRenderer ({
         message
       })
     })
-    const manifest = await manifestStore.load()
+    if (configFingerprint === null) {
+      configFingerprint = createConfigFingerprint(configSnapshot)
+    }
+    let manifest = await manifestStore.load()
+    const hasCachedEntries = Object.keys(manifest.physical || {}).length > 0 ||
+      Object.keys(manifest.virtual || {}).length > 0 ||
+      Object.keys(manifest.components || {}).length > 0
+    if (hasCachedEntries && manifest.configFingerprint !== configFingerprint) {
+      handleError({
+        level: 'WARN',
+        message: 'Incremental cache invalidated because the build configuration or Coralite version changed.'
+      })
+      manifest = createEmptyManifest()
+    }
+    manifest.configFingerprint = configFingerprint
 
     // Phase 1: Discovery & Pre-Render Staging
     const componentBuildInfo = {
@@ -3763,6 +3783,7 @@ export function createRenderer ({
       components: {},
       testingMocksHash: mocksHash,
       storeHash,
+      configFingerprint,
       routes: buildRouteTable(app.pages)
     }
     validateRouteTable(newManifest.routes, app.pages)

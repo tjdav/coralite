@@ -87,6 +87,13 @@ describe('mergeManifests', () => {
     assert.equal(merged.storeHash, 'store-hash')
   })
 
+  it('preserves the config fingerprint so the next build is not forced to rebuild', () => {
+    const first = workerManifest({ rendered: ['/a/'] })
+    first.configFingerprint = 'config-hash'
+    const merged = mergeManifests([first, workerManifest({ rendered: ['/b/'] })])
+    assert.equal(merged.configFingerprint, 'config-hash')
+  })
+
   it('produces the same result as a single-worker manifest', () => {
     const single = workerManifest({
       rendered: ['/a/', '/b/'],

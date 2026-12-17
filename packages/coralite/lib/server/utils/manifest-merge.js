@@ -39,6 +39,10 @@ export function mergeManifests (manifests) {
       merged.storeHash = manifest.storeHash
     }
 
+    if (manifest.configFingerprint !== undefined) {
+      merged.configFingerprint = manifest.configFingerprint
+    }
+
     if (Array.isArray(manifest.failed)) {
       merged.failed = [...new Set([...(merged.failed || []), ...manifest.failed])]
     }
