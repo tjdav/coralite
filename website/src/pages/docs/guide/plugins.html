@@ -193,6 +193,24 @@
               <li><strong><code>provide</code> / <code>consume</code></strong> is component-tree context, separate from plugin context.</li>
             </ul>
 
+            <h3 id="phase-1-vs-phase-2-keys">Phase 1 vs Phase 2 Keys</h3>
+
+            <p>Both phases resolve through the same Two-Phase Resolver, but they receive different core keys. Phase 1 runs once during plugin initialization with the global context; Phase 2 runs per component or page instance with the local context.</p>
+
+            <code-block language="text">
+                                  Phase 1 (global)                              Phase 2 (per instance)
+
+server.context / top-level       app, config, plus values shared               component or page instance context,
+context (server)                 by earlier plugins                           plus every registered plugin by name
+
+client.context / top-level       window.__coralite__ (config, state,           component or page instance context,
+context (client)                 dom, plugins) plus store                     plus isomorphic helpers by name
+            </code-block>
+
+            <p><strong><code>store</code> exists only in the client's Phase 1.</strong> It is not part of the per-instance Phase 2 context, so read the values you need during Phase 1 and close over them in the helpers you return. On the server, <code>app</code> exists only in Phase 1 for the same reason: Phase 2 receives the component or page instance, not the global build.</p>
+
+            <p>Phase 2 is a lazy proxy: destructuring a plugin name resolves that plugin's factory on demand, so the instance context plus all registered plugin names are available even though the object itself only contains instance keys.</p>
+
             <h3 id="inter-plugin-communication">Inter-Plugin Communication</h3>
 
             <p>Because Phase 1 of the resolver runs during initialization, you can use it to share services between plugins. Any property added to the <code>pluginContext</code> object in Phase 1 becomes available to all subsequent plugins.</p>
