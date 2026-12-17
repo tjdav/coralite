@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v0.22.1 Released: What Changed in 0.22.1"
+    description="Coralite v0.22.1: expose page title to available values (plugins)"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-02-18"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v0.22.1 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v0.22.1 Released</h1>
+        <p class="subhead">Coralite v0.22.1: expose page title to available values (plugins)</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">February 18, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v0.22.1 shipped on February 18, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v0-22-1">changelog entry for v0.22.1</a>.</p>
+
+<p><strong>Summary:</strong> 22 commits</p>
+<h2 id="features">✨ Features</h2>
+<ul>
+  <li>expose page title to available values (plugins) (<a href="https://codeberg.org/tjdavid/coralite/commit/0a71ce4cdc44a7b0d4d0230700378e7c862bb663">0a71ce4</a>)</li>
+  <li>add renderContext parameter to evaluation context (<a href="https://codeberg.org/tjdavid/coralite/commit/216d3427a4a8f3b9cab3f4dae23b0c81caffc4e0">216d342</a>)</li>
+  <li>implement scoped style support for components (<a href="https://codeberg.org/tjdavid/coralite/commit/0589108027a02f28e00e053bb908607bd258e282">0589108</a>)</li>
+  <li>add options parameter to transform method for serialization control (<a href="https://codeberg.org/tjdavid/coralite/commit/11fab182866458cdbbf118192b2848a13e253695">11fab18</a>)</li>
+  <li>expose transform method to context source for plugin rendering (<a href="https://codeberg.org/tjdavid/coralite/commit/bb6d4eb7302dae790a773490903829a6748976d9">bb6d4eb</a>)</li>
+  <li>add cloneDocumentInstance utility for safe document mutation (<a href="https://codeberg.org/tjdavid/coralite/commit/b414461586f06d06bfde3144bb39999e1aa75afe">b414461</a>)</li>
+  <li>add concurrent rendering support with build-scoped render queues (<a href="https://codeberg.org/tjdavid/coralite/commit/2658f9607b3f757c12ce278668b74b255f68bfb3">2658f96</a>)</li>
+  <li>add publishConfig to package.json files for public access and provenance (<a href="https://codeberg.org/tjdavid/coralite/commit/a634901d5c79c6230b3e13c8c21c0fec3c54e1d2">a634901</a>)</li>
+  <li>switch test browser from Firefox to Chromium (playwright) (<a href="https://codeberg.org/tjdavid/coralite/commit/093ba6b7b7e22d032d9a435aa92b71354a82b7e4">093ba6b</a>)</li>
+  <li>add server extension hook to plugin configuration (plugin) (<a href="https://codeberg.org/tjdavid/coralite/commit/78ada4a0c4562575eb5ed5996d8e7ee996cecf38">78ada4a</a>)</li>
+</ul>
+<h2 id="bug-fixes">🐛 Bug Fixes</h2>
+<ul>
+  <li>add missing contextId to custom element rendering for token values (<a href="https://codeberg.org/tjdavid/coralite/commit/c68ff17781100f3986106ec7b994b19c57f56252">c68ff17</a>)</li>
+  <li>pass index to createComponent in processTokenValue (define-component) (<a href="https://codeberg.org/tjdavid/coralite/commit/e36b81ac6cc39fc84d04d1df80421a3a67249684">e36b81a</a>)</li>
+  <li>remove unnecessary context binding in plugin evaluation (<a href="https://codeberg.org/tjdavid/coralite/commit/4a39fc4baa4110005ee2da93468ee2363c72648e">4a39fc4</a>)</li>
+  <li>expose pages collection to plugins during initialization (<a href="https://codeberg.org/tjdavid/coralite/commit/a396920dc3b572516ed5e0c7bf63b2cfe5d0b19b">a396920</a>)</li>
+</ul>
+<h2 id="code-refactoring">♻️ Code Refactoring</h2>
+<ul>
+  <li>revise defineComponent tests to improve coverage and clarity (<a href="https://codeberg.org/tjdavid/coralite/commit/135a2b1fa7071867e75b07ab0950f3ea9329142f">135a2b1</a>)</li>
+  <li>unify component style system and add automatic CSS transformation (<a href="https://codeberg.org/tjdavid/coralite/commit/760cf8e1883f9d67210aee3e40eb80a1e599d9dc">760cf8e</a>)</li>
+  <li>rename locals parameter to values in _generatePages (<a href="https://codeberg.org/tjdavid/coralite/commit/347037ee65871e13b7ed9695270afd78d706709e">347037e</a>)</li>
+  <li>optimize context handling and plugin binding (<a href="https://codeberg.org/tjdavid/coralite/commit/051b201557216c666ef4708560c2a3356ed50710">051b201</a>)</li>
+</ul>
+<h2 id="tests">✅ Tests</h2>
+<ul>
+  <li>remove e2e tests for styles since unit covers it (<a href="https://codeberg.org/tjdavid/coralite/commit/b54cdb8575252888a62036555406f6796c3e5145">b54cdb8</a>)</li>
+</ul>
+<h2 id="chores">🧹 Chores</h2>
+<ul>
+  <li>remove publishConfig from package.json files (<a href="https://codeberg.org/tjdavid/coralite/commit/180e5f524e976547fec51f0128f7688c96d5df4d">180e5f5</a>)</li>
+  <li>remove old changelog and update plugin configuration (<a href="https://codeberg.org/tjdavid/coralite/commit/c051b720adb08a2d4ff5e0fd466443ea94b0cf3f">c051b72</a>)</li>
+</ul>
+<h2 id="other-changes">🔨 Other Changes</h2>
+<ul>
+  <li>release(coralite): version 0.22.0 (<a href="https://codeberg.org/tjdavid/coralite/commit/84a8ffa147fbc61cf44c9e36db8aa11cef6c4690">84a8ffa</a>)</li>
+</ul>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v0-22-1">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

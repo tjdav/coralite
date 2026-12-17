@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v0.44.0 Released: What Changed in 0.44.0"
+    description="Coralite v0.44.0: filter custom element tags and add timeout fallback in waitForHydration (e2e)"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-08-07"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v0.44.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v0.44.0 Released</h1>
+        <p class="subhead">Coralite v0.44.0: filter custom element tags and add timeout fallback in waitForHydration (e2e)</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">August 7, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v0.44.0 shipped on August 7, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v0-44-0">changelog entry for v0.44.0</a>.</p>
+
+<p><strong>Summary:</strong> 5 commits</p>
+<h2 id="bug-fixes">🐛 Bug Fixes</h2>
+<ul>
+  <li>filter custom element tags and add timeout fallback in waitForHydration (e2e) (<a href="https://codeberg.org/tjdavid/coralite/commit/b7384e66a00358486ec4a29c77159ad34856bc6e">b7384e6</a>)</li>
+  <li>Wait for all custom elements to be fully defined during hydration (e2e) (<a href="https://codeberg.org/tjdavid/coralite/commit/4ec5b8775e04816caf6f4761c0e18d86d11879e9">4ec5b87</a>)</li>
+  <li>scope component slots to host instance and isolate parser AST (coralite) (<a href="https://codeberg.org/tjdavid/coralite/commit/dd5bb4312c12c2987f16398713c0c7be7f0ef6d5">dd5bb43</a>)</li>
+  <li>Add timeout wait in style behavior E2E tests (tests) (<a href="https://codeberg.org/tjdavid/coralite/commit/1e5d8e14e68b30befebf373b80fb86a151c29172">1e5d8e1</a>)</li>
+</ul>
+<h2 id="code-refactoring">♻️ Code Refactoring</h2>
+<ul>
+  <li>remove explicit dependencies array fallback from defineComponent (coralite) (<a href="https://codeberg.org/tjdavid/coralite/commit/9f34e3bcbb08437e637dd10cedb5a6facb657c29">9f34e3b</a>)</li>
+</ul>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v0-44-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
