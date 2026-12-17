@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.8.0
+
+> Comparing `coralite-v1.7.0` to `HEAD`
+
+**Summary:** 8 commits, 2 pull requests
+
+### ✨ Features
+
+- add server.proxy development proxy support (cli) ([108ed85](https://github.com/tjdav/coralite/commit/108ed85e8723cccc155caffa2dfd089522bdbb04))
+
+### 🐛 Bug Fixes
+
+- invalidate incremental cache on config changes (renderer) ([0946ecd](https://github.com/tjdav/coralite/commit/0946ecde8598439fa8a57de40bc822a6c3e56251))
+- create missing keys when subscribing (store) ([7e6c38c](https://github.com/tjdav/coralite/commit/7e6c38c0415bcb6f4f00639d157f367db169e564))
+- remove unsafe-eval from page runtime (client) ([5396bc8](https://github.com/tjdav/coralite/commit/5396bc8819129257ba9d545a98b2f4027c3944a4))
+- fail loudly when coralite.config.js cannot be evaluated (cli) ([01d5bed](https://github.com/tjdav/coralite/commit/01d5beda3606378814545dbf842dd7bfaf911c42))
+
+### 📚 Documentation
+
+- update release changelog timeline [skip ci] (website) ([ce68d3b](https://github.com/tjdav/coralite/commit/ce68d3be418b88aca629d94f22c4911eb08cb936))
+
+### 🔨 Other Changes
+
+- Merge pull request #350 from tjdav/fix/incremental-config-fingerprint ([#350](https://github.com/tjdav/coralite/pull/350)) ([6f41a43](https://github.com/tjdav/coralite/commit/6f41a43322647a0b6cfac6e069c88d5c4801149e))
+- Merge pull request #347 from tjdav/feat/dev-server-proxy ([#347](https://github.com/tjdav/coralite/pull/347)) ([00e16fa](https://github.com/tjdav/coralite/commit/00e16faace413acf9ca807fe35b8d15233451a0f))
+
+### 🔗 Pull Requests
+
+- [#347](https://github.com/tjdav/coralite/pull/347)
+- [#350](https://github.com/tjdav/coralite/pull/350)
+
+
 ## v1.7.0
 
 > Comparing `coralite-v1.6.1` to `HEAD`
