@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.8.0 Released: What Changed in 1.8.0"
+    description="Coralite v1.8.0 adds built-in HTTP and WebSocket proxying for `dev` and `test` servers while keeping production builds strictly static HTML. It also invalidates…"
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-12-17"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.8.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.8.0 Released</h1>
+        <p class="subhead">Coralite v1.8.0 adds built-in HTTP and WebSocket proxying for `dev` and `test` servers while keeping production builds strictly static HTML. It also invalidates incremental build caches on configuration changes, removes `unsafe-eval` from the page client runtime, lazily initializes undeclared store keys on subscribe, and exits loudly on broken configuration files.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">December 17, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.8.0 shipped on December 17, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-8-0">changelog entry for v1.8.0</a>.</p>
+
+
+<h2 id="development-test-server-proxy-server-proxy">Development & Test Server Proxy (`server.proxy`)</h2>
+<p>Coralite's <code>dev</code> and <code>test</code> servers now proxy HTTP and WebSocket requests through <code>server.proxy</code> in <code>coralite.config.js</code>, while production builds ignore the option.</p>
+<ul>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/proxy.js">proxy.js</a> implements <code>createProxyRouter</code> using <code>http-proxy-3</code> (added in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/package.json">package.json</a>), and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/cli/server.js">server.js</a> mounts it ahead of static and page handlers.</li>
+  <li>Route matching selects the longest path-segment prefix (<code>/api/v2</code> beats <code>/api</code>; <code>/api</code> does not match <code>/apix</code>) and always bypasses <code>/__coralite</code> internal endpoints.</li>
+  <li>HTTP <code>upgrade</code> requests route to entries with <code>ws: true</code> and return <code>404</code> for unmatched or HTTP-only paths.</li>
+  <li>Entries support synchronous <code>rewrite(path)</code> callbacks (returning <code>500</code> if a rewrite throws or omits a leading <code>/</code>), custom <code>headers</code>, <code>changeOrigin</code> (preserving an explicit <code>Host</code> header), <code>secure</code> TLS verification, and <code>timeout</code> (<code>504 Gateway Timeout</code> on <code>ETIMEDOUT</code>, <code>502 Bad Gateway</code> on upstream errors).</li>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/config.js">config.js</a> validates <code>server.proxy</code> schemas in <code>defineConfig</code>, and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/types/core.js">core.js</a> exports <code>CoraliteProxyConfig</code> and <code>CoraliteProxyEntry</code> JSDoc types.</li>
+  <li>Active proxy routes reload automatically when <code>coralite.config.js</code> changes during <code>dev</code>, and <code>app.listen</code> receives <code>server.host</code> when configured.</li>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/server/config-schema.spec.js">config-schema.spec.js</a> and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/server/dev-server-proxy.spec.js">dev-server-proxy.spec.js</a> cover schema validation and end-to-end proxy behavior.</li>
+</ul>
+<code-block language="js">
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  server: {
+    port: 3000,
+    proxy: {
+      // String shorthand
+      '/media': 'https://cdn.example.com/assets',
+
+      // Full entry with path rewrite, headers, and timeout
+      '/api': {
+        target: 'http://127.0.0.1:8080',
+        changeOrigin: true,
+        rewrite: (path) =&gt; path.replace(/^\/api/, ''),
+        headers: {
+          'x-api-key': 'dev-secret'
+        },
+        timeout: 5000
+      },
+
+      // WebSocket proxy
+      '/socket': {
+        target: 'ws://127.0.0.1:8081',
+        ws: true
+      }
+    }
+  }
+})
+</code-block>
+<h2 id="automatic-incremental-cache-invalidation-on-config-changes">Automatic Incremental Cache Invalidation on Config Changes</h2>
+<p>Incremental builds now hash output-affecting configuration and the Coralite version, discarding stale cached HTML whenever build settings change.</p>
+<ul>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/utils/config-fingerprint.js">config-fingerprint.js</a> introduces <code>serializeConfigSnapshot</code> and <code>createConfigFingerprint</code> to hash <code>package.json</code> <code>version</code> alongside <code>baseURL</code>, <code>cleanUrls</code>, <code>compilerOptimizations</code>, <code>csp</code>, <code>externalStyles</code>, <code>i18n</code>, <code>listStrategy</code>, <code>manifestShards</code>, <code>mode</code>, <code>output</code>, <code>preserveTestId</code>, <code>reconcile</code>, and <code>styles</code>, excluding non-serializable plugins, discovery paths, and separately hashed <code>store</code> or <code>testingMocks</code>.</li>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/renderer.js">renderer.js</a> snapshots normalized options in <code>createRenderer</code> before in-place build mutations such as <code>externalStyles</code> updates; when a loaded manifest's <code>configFingerprint</code> mismatches, Coralite logs a <code>WARN</code> (<code>Incremental cache invalidated because the build configuration or Coralite version changed.</code>) and resets the manifest with <code>createEmptyManifest()</code>.</li>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/utils/manifest-merge.js">manifest-merge.js</a> preserves <code>configFingerprint</code> across <code>mergeManifests</code> for sharded worker builds.</li>
+  <li><a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/server/config-fingerprint.spec.js">config-fingerprint.spec.js</a>, <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/server/incremental-config-fingerprint.spec.js">incremental-config-fingerprint.spec.js</a>, and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/utils/server/manifest-merge.spec.js">manifest-merge.spec.js</a> verify fingerprinting, invalidation, and manifest merging.</li>
+</ul>
+<code-block language="js">
+// coralite.config.js
+import { defineConfig } from 'coralite'
+
+export default defineConfig({
+  mode: 'production',
+  csp: {
+    enabled: true,
+    injectMeta: process.env.CSP_META !== 'false'
+  }
+})
+</code-block>
+<code-block language="bash">
+CSP_META=true coralite build --incremental
+
+CSP_META=false coralite build --incremental
+
+CSP_META=false coralite build --incremental
+</code-block>
+<h2 id="lazy-store-key-initialization-on-subscribe">Lazy Store Key Initialization on Subscribe</h2>
+<p><code>store.subscribe(key, callback)</code> now initializes undeclared store keys on demand with <code>ensureSignal(key, undefined)</code> instead of throwing a <code>CoraliteError</code>. Keyed subscriptions now match write semantics, allowing components and client scripts to subscribe to dynamic keys before their first assignment.</p>
+<p>Before:</p>
+<code-block language="js">
+const store = createStore({ theme: 'light' })
+
+// Throws CoraliteError: store.subscribe: unknown key "counter" - declare it in the store defaults or assign it before subscribing
+store.subscribe('counter', (next, old) =&gt; {
+  console.log(next, old)
+})
+</code-block>
+<p>After:</p>
+<code-block language="js">
+const store = createStore({ theme: 'light' })
+
+// Lazily creates the 'counter' signal initialized to undefined
+const dispose = store.subscribe('counter', (next, old) =&gt; {
+  console.log(next, old) // Logs: 0, undefined
+})
+
+store.counter = 0
+dispose()
+</code-block>
+<h2 id="bug-fixes-improvements">Bug Fixes & Improvements</h2>
+<h2 id="remove-unsafe-eval-from-page-client-runtime">Remove `unsafe-eval` from Page Client Runtime</h2>
+<p>The generated page runtime module now serializes page getters, style functions, and client controllers as static function literals instead of reconstructing them with <code>new Function</code>, eliminating <code>unsafe-eval</code> requirements under strict Content Security Policies. Coralite also exports page client DOM helpers from the shared chunk, warns and skips legacy string payloads, bumps the incremental manifest version, and adds unit and E2E CSP coverage.</p>
+<h2 id="fail-loudly-on-broken-coralite-config-js">Fail Loudly on Broken `coralite.config.js`</h2>
+<p>CLI commands that require project configuration now share a cached config loader and exit with status <code>1</code> and an error chain on <code>stderr</code> whenever evaluating or validating <code>coralite.config.js</code> fails, instead of silently falling back to default directories. Missing configuration files remain optional, and commands that do not use project configuration (<code>help</code>, <code>diagnostics</code>, <code>init-agent</code>) skip config evaluation.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-8-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>
