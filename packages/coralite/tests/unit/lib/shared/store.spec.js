@@ -83,13 +83,26 @@ describe('Global Store Runtime (createStore)', () => {
     assert.equal(changes.length, 2)
   })
 
-  it('throws error when subscribing to unknown key', () => {
+  it('subscribes to a key that a later write creates', () => {
     const store = createStore({ theme: 'light' })
-    assert.throws(
-      () => store.subscribe('unknownKey', () => {
-      }),
-      /store\.subscribe: unknown key "unknownKey" - declare it in the store defaults or assign it before subscribing/
-    )
+    const calls = []
+    const dispose = store.subscribe('counter', (next, old) => {
+      calls.push({
+        next,
+        old
+      })
+    })
+
+    store.counter = 0
+    assert.equal(store.counter, 0)
+    assert.deepEqual(calls, [{
+      next: 0,
+      old: undefined
+    }])
+
+    dispose()
+    store.counter = 1
+    assert.equal(calls.length, 1)
   })
 
   it('all-keys subscriber observes keys created after subscribing', () => {
