@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.8.0
+
+> Comparing `create-coralite-v1.7.0` to `HEAD`
+
+**Summary:** 3 commits
+
+### ✨ Features
+
+- add server.proxy development proxy support (cli) ([108ed85](https://github.com/tjdav/coralite/commit/108ed85e8723cccc155caffa2dfd089522bdbb04))
+
+### 📚 Documentation
+
+- update release changelog timeline [skip ci] (website) ([7fad629](https://github.com/tjdav/coralite/commit/7fad629a80850e805ff8082217328df320492881))
+
+### 🔨 Other Changes
+
+- release(coralite): version 1.8.0 ([4800abb](https://github.com/tjdav/coralite/commit/4800abb9e9269bda121011a13b5ab8cbe559eef3))
+
+
 ## v1.7.0
 
 > Comparing `create-coralite-v1.6.1` to `HEAD`
