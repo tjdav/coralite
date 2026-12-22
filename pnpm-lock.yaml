@@ -234,10 +234,10 @@ importers:
         specifier: ^0.11.0
         version: 0.11.0
       '@volar/language-core':
-        specifier: ^2.4.28
+        specifier: ~2.4.28
         version: 2.4.28
       '@volar/typescript':
-        specifier: ^2.4.28
+        specifier: ~2.4.28
         version: 2.4.28(typescript@5.9.3)
       acorn:
         specifier: ^8.17.0
