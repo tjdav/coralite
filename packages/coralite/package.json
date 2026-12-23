@@ -152,8 +152,8 @@
   },
   "dependencies": {
     "@clack/prompts": "^0.11.0",
-    "@volar/language-core": "^2.4.28",
-    "@volar/typescript": "^2.4.28",
+    "@volar/language-core": "~2.4.28",
+    "@volar/typescript": "~2.4.28",
     "acorn": "^8.17.0",
     "acorn-walk": "^8.3.5",
     "chokidar": "^4.0.3",
