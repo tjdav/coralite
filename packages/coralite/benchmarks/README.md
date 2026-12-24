@@ -11,6 +11,7 @@ The benchmark suite measures key performance characteristics of Coralite:
 4. **07-build-performance**: Cold, warm and one-record-change production builds of a synthetic `paths()` site. Reports wall time, `server()` calls, skipped/rendered counts, manifest bytes and output HTML count. Run explicitly with `--suite=build-performance`; it is not part of `all`.
 5. **08-manifest-store**: Load/save cost of legacy, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 6. **09-locale-chunks**: Warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
+7. **12-public-sync**: Clean, warm unchanged, and one-file-change synchronization of a synthetic `public/` tree. Reports wall time, copied/unchanged counts, and bytes copied. Use `--files=<n>` (default 10000); explicit suite only.
 
 ---
 
@@ -48,6 +49,9 @@ node --expose-gc --experimental-vm-modules ./packages/coralite/benchmarks/runner
 
 # Run Build Performance suite at 2,000 dynamic records
 node --expose-gc --experimental-vm-modules ./packages/coralite/benchmarks/runner.js --suite=build-performance --rows=2000
+
+# Run public directory sync suite with 50,000 files
+node --expose-gc --experimental-vm-modules ./packages/coralite/benchmarks/runner.js --suite=public-sync --files=50000
 ```
 
 ### CLI Flags
@@ -62,6 +66,7 @@ node --expose-gc --experimental-vm-modules ./packages/coralite/benchmarks/runner
 | `--save-baseline` | - | Overwrite `baselines/baseline.json` with current run results | `false` |
 | `--iterations=<n>` | `-i <n>` | Iteration count per browser test | `9` |
 | `--rows=<n>` | `-r <n>` | Dynamic record count for the build-performance suite | `2000` |
+| `--files=<n>` | - | Public file count for the public-sync suite | `10000` |
 | `--task-id=<id>` | - | Result identifier used as the filename in `benchmarks/results/` | `adhoc` |
 | `--phase=<phase>` | - | Metadata only; does not change the output filename | `after` |
 | `--save` | - | Write the task result JSON to `benchmarks/results/<task-id>.json` | `false` |

@@ -73,7 +73,11 @@ const HEADER_LABELS = {
   afterGcHeapMb: 'Heap After GC (MB)',
   manifestMB: 'Manifest (MB)',
   externalMb: 'External (MB)',
-  arrayBuffersMb: 'ArrayBuffers (MB)'
+  arrayBuffersMb: 'ArrayBuffers (MB)',
+  bytesCopied: 'Bytes Copied',
+  files: 'Files',
+  copied: 'Copied',
+  unchanged: 'Unchanged'
 }
 
 /**
@@ -187,7 +191,7 @@ export function generateMarkdownTable (suiteName, suiteResults) {
   if (suiteName === 'ssrThroughput' || suiteName === 'ssr-throughput') {
     firstColHeader = 'Workload'
   }
-  if (suiteName === 'build-performance') {
+  if (suiteName === 'build-performance' || suiteName === 'public-sync') {
     firstColHeader = 'Scenario'
   }
   if (suiteName === 'manifest-store' || suiteName === 'locale-chunks') {

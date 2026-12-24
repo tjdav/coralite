@@ -14,6 +14,7 @@ Fast local checks (~30–60s) for regressions during development. Runs the survi
 - **`08-manifest-store`** — load/save cost of legacy pretty-printed, compact and sharded manifests at 45,000 entries. Use `--store=legacy|compact|sharded|all`; explicit suite only.
 - **`09-locale-chunks`** — warm build and one-locale dictionary edit with and without locale chunks. Use `--mode=plain|locales|all`; explicit suite only.
 - **`11-build-memory`** — peak RSS/heap of a production build on a synthetic site at a given page count. Each build runs in a child process with a heap cap (`--heap-cap`, default 4096 MB), so exceeding it is recorded as an OOM result instead of crashing the runner. Use `--rows=<n>`, optionally `--concurrency=<n>`, and `--workers=<n>` to measure the worker pool (worker scenarios record `rssBudgetMb` and `withinRssBudget` against a 2048 MB process RSS budget); explicit suite only.
+- **`12-public-sync`** — clean, warm unchanged, and one-file-change synchronization of a synthetic `public/` tree. Reports wall time, copied/unchanged counts, and bytes copied. Use `--files=<n>` (default 10000); explicit suite only.
 
 Run only the payload suite:
 
@@ -33,6 +34,12 @@ Manifest storage comparison (the `legacy` strategy reproduces the previous prett
 
 ```sh
 pnpm bench:internal --suite=manifest-store --store=all --task-id=bench-03-manifest-store-after --phase=after --save
+```
+
+Public sync example (use distinct task-ids for before/after):
+
+```sh
+pnpm bench:internal --suite=public-sync --files=10000 --task-id=public-sync-before --phase=before --save
 ```
 
 ### Suites removed in rc.6

@@ -17,6 +17,7 @@ import { runManifestStoreSuite } from './suites/08-manifest-store/bench.js'
 import { runLocaleChunksSuite } from './suites/09-locale-chunks/bench.js'
 import { runListsStoreSuite } from './suites/10-lists-store/bench.js'
 import { runBuildMemorySuite } from './suites/11-build-memory/bench.js'
+import { runPublicSyncSuite } from './suites/12-public-sync/bench.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -34,6 +35,7 @@ function parseArgs () {
     json: false,
     iterations: 9,
     rows: 1000,
+    files: 10000,
     checkRegression: false,
     warnOnly: false,
     saveBaseline: false,
@@ -105,6 +107,10 @@ function parseArgs () {
       flags.rows = parseInt(arg.split('=')[1], 10) || 1000
     } else if (arg === '-r' && i + 1 < args.length) {
       flags.rows = parseInt(args[++i], 10) || 1000
+    } else if (arg.startsWith('--files=')) {
+      flags.files = parseInt(arg.split('=')[1], 10) || 10000
+    } else if (arg === '--files' && i + 1 < args.length) {
+      flags.files = parseInt(args[++i], 10) || 10000
     }
   }
 
@@ -123,12 +129,13 @@ Usage:
 
 Options:
   --help, -h          Display formatted CLI usage and exit
-  --suite=<name>, -s  Run a specific benchmark suite (bundle-hydration, hydration-payload, internal, stress, build-performance, manifest-store, locale-chunks, lists-store, build-memory or all [default: all])
+  --suite=<name>, -s  Run a specific benchmark suite (bundle-hydration, hydration-payload, internal, stress, build-performance, manifest-store, locale-chunks, lists-store, build-memory, public-sync or all [default: all])
   --frameworks=<list> Comma-separated list of frameworks to include in bundle-hydration (coraliteDynamic, react, vue, svelte)
   --store=<name>      Manifest store strategy for the manifest-store suite (legacy, compact, sharded, all)
   --mode=<name>       Strategy for the locale-chunks suite (plain, locales, all)
   --variant=<name>    Fixture variant for build-performance (legacy, current)
   --rows=<n>, -r      Number of dynamic records for build-performance and build-memory (default: 1000)
+  --files=<n>         Number of public files for public-sync (default: 10000)
   --concurrency=<n>   Page render concurrency for build-memory (default: framework default)
   --heap-cap=<mb>     Heap cap for each build-memory child process (default: 4096)
   --workers=<n>       Worker threads for build-memory (default: 1)
@@ -359,6 +366,21 @@ function formatTaskResults (resultsData, taskId, phase, sourceFingerprint) {
     }
   }
 
+  const publicSync = resultsData.suites?.['public-sync']
+  if (publicSync) {
+    results['public-sync'] = {}
+    for (const [scenario, metrics] of Object.entries(publicSync)) {
+      results['public-sync'][scenario] = {
+        wallMs: metrics.wallMs,
+        wallSpreadMs: metrics.wallSpreadMs,
+        copied: metrics.copied,
+        unchanged: metrics.unchanged,
+        bytesCopied: metrics.bytesCopied,
+        files: metrics.files
+      }
+    }
+  }
+
   return {
     taskId,
     phase,
@@ -397,7 +419,7 @@ async function main () {
   }
 
   const selectedSuite = flags.suite.toLowerCase()
-  const VALID_SUITES = ['all', 'bundle-hydration', 'bundle', 'hydration', 'internal', 'stress', 'lifecycle', 'hydration-payload', 'payload', 'build-performance', 'manifest-store', 'locale-chunks', 'lists-store', 'build-memory']
+  const VALID_SUITES = ['all', 'bundle-hydration', 'bundle', 'hydration', 'internal', 'stress', 'lifecycle', 'hydration-payload', 'payload', 'build-performance', 'manifest-store', 'locale-chunks', 'lists-store', 'build-memory', 'public-sync']
 
   if (!VALID_SUITES.includes(selectedSuite)) {
     console.error(`\n❌ Error: Unknown suite "${flags.suite}".`)
@@ -461,6 +483,12 @@ async function main () {
   if (selectedSuite === 'build-memory') {
     const buildMemoryResults = await runBuildMemorySuite({ rows: flags.rows, concurrency: flags.concurrency, heapCapMb: flags.heapCap, workers: flags.workers })
     resultsData.suites['build-memory'] = buildMemoryResults
+    triggerGC()
+  }
+
+  if (selectedSuite === 'public-sync') {
+    const publicSyncResults = await runPublicSyncSuite({ files: flags.files, iterations: flags.iterations })
+    resultsData.suites['public-sync'] = publicSyncResults
     triggerGC()
   }
 

@@ -1,0 +1,45 @@
+{
+  "taskId": "public-sync-before",
+  "phase": "before",
+  "commit": "e8e757f1",
+  "source": {
+    "suiteHash": "0d5002433524",
+    "dirty": true,
+    "dirtyEntries": 4
+  },
+  "runAt": "2026-12-24T15:56:46.792Z",
+  "machine": {
+    "cpu": "AMD Ryzen 9 5900X 12-Core Processor",
+    "cores": 24,
+    "os": "Linux 7.0.0-48-generic",
+    "nodeVersion": "v24.16.0"
+  },
+  "results": {
+    "public-sync": {
+      "clean": {
+        "wallMs": 8160.86,
+        "wallSpreadMs": 564.44,
+        "copied": 50000,
+        "unchanged": 0,
+        "bytesCopied": 51200000,
+        "files": 50000
+      },
+      "warmUnchanged": {
+        "wallMs": 7852.25,
+        "wallSpreadMs": 1161.58,
+        "copied": 50000,
+        "unchanged": 0,
+        "bytesCopied": 51200000,
+        "files": 50000
+      },
+      "oneChange": {
+        "wallMs": 7651.21,
+        "wallSpreadMs": 96.43,
+        "copied": 50000,
+        "unchanged": 0,
+        "bytesCopied": 51200000,
+        "files": 50000
+      }
+    }
+  }
+}
