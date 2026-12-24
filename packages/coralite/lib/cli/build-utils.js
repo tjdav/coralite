@@ -1,7 +1,6 @@
 import colours from 'kleur'
 import fs from 'node:fs'
 import path from 'node:path'
-import { cp } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 /**
@@ -51,46 +50,35 @@ export function toCode (code) {
 }
 
 /**
- * Recursively copies a directory and all its contents from source to destination
- * @param {string} src - The source directory path to copy from
- * @param {string} dest - The destination directory path to copy to
- */
-export async function copyDirectory (src, dest) {
-  if (!fs.existsSync(src)) {
-    return
-  }
-  await cp(src, dest, { recursive: true })
-}
-
-/**
- * Recursively deletes a directory and all its contents
+ * Recursively deletes a directory and all its contents without following symlinks
  * @param {string} dirPath - The path to the directory to delete
  */
 export function deleteDirectoryRecursive (dirPath) {
-  // Check if directory exists before attempting deletion
-  if (!fs.existsSync(dirPath)) {
+  const rootStat = fs.lstatSync(dirPath, {
+    throwIfNoEntry: false
+  })
+  if (!rootStat) {
     console.log(`Directory ${dirPath} does not exist`)
     return
   }
+  if (!rootStat.isDirectory()) {
+    fs.unlinkSync(dirPath)
+    return
+  }
 
-  // Read all files in the directory
-  const files = fs.readdirSync(dirPath)
+  const entries = fs.readdirSync(dirPath, { withFileTypes: true })
 
-  // Iterate through each file/directory in the target directory
-  for (const file of files) {
-    const filePath = path.join(dirPath, file)
-    const stat = fs.statSync(filePath)
-
-    // If current item is a directory, recursively delete it
-    if (stat.isDirectory()) {
-      deleteDirectoryRecursive(filePath)
+  for (const entry of entries) {
+    const entryPath = path.join(dirPath, entry.name)
+    const entryIsDirectory = entry.isDirectory() ||
+      (!entry.isFile() && !entry.isSymbolicLink() && fs.lstatSync(entryPath).isDirectory())
+    if (entryIsDirectory) {
+      deleteDirectoryRecursive(entryPath)
     } else {
-      // If current item is a file, delete it directly
-      fs.unlinkSync(filePath)
+      fs.unlinkSync(entryPath)
     }
   }
 
-  // Remove the now-empty directory
   fs.rmdirSync(dirPath)
 }
 

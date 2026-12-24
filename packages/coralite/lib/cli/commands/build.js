@@ -1,8 +1,9 @@
 import colours from 'kleur'
 import buildStyles from '../build-styles.js'
 import { join, relative, dirname } from 'node:path'
-import { existsSync, readdirSync, rmdirSync, statSync, unlinkSync } from 'node:fs'
-import { deleteDirectoryRecursive, copyDirectory, toMS, toTime, displayError, displayWarning, displayInfo } from '../build-utils.js'
+import { existsSync, lstatSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
+import { deleteDirectoryRecursive, toMS, toTime, displayError, displayWarning, displayInfo } from '../build-utils.js'
+import { syncPublicDirectory } from '../public-sync.js'
 import { createCoralite } from 'coralite'
 import { mkdir, writeFile } from 'node:fs/promises'
 import ora from 'ora'
@@ -59,6 +60,15 @@ export async function buildCommand (config, options, logger = null) {
   }
 
   const validFiles = new Set()
+  const isDirectoryEntry = (entry, fullPath) => {
+    if (entry.isDirectory()) {
+      return true
+    }
+    if (entry.isFile() || entry.isSymbolicLink()) {
+      return false
+    }
+    return lstatSync(fullPath).isDirectory()
+  }
   let componentSpinner
   let incremental = options.incremental ?? true
 
@@ -240,14 +250,14 @@ export async function buildCommand (config, options, logger = null) {
     if (config.assets) {
       for (const asset of config.assets) {
         const fullDestPath = join(config.output, asset.dest)
-        if (existsSync(fullDestPath)) {
-          const stat = statSync(fullDestPath)
-          if (stat.isDirectory()) {
+        const assetStat = lstatSync(fullDestPath, { throwIfNoEntry: false })
+        if (assetStat) {
+          if (assetStat.isDirectory()) {
             const trackFiles = (dir) => {
-              const files = readdirSync(dir)
-              for (const file of files) {
-                const fullPath = join(dir, file)
-                if (statSync(fullPath).isDirectory()) {
+              const entries = readdirSync(dir, { withFileTypes: true })
+              for (const entry of entries) {
+                const fullPath = join(dir, entry.name)
+                if (isDirectoryEntry(entry, fullPath)) {
                   trackFiles(fullPath)
                 } else {
                   validFiles.add(fullPath)
@@ -279,28 +289,23 @@ export async function buildCommand (config, options, logger = null) {
 
     if (publicDir && existsSync(publicDir)) {
       if (!options.verbose) {
-        spinner = createSpinner('Copying public directory...').start()
+        spinner = createSpinner('Syncing public directory...').start()
       }
-      await copyDirectory(publicDir, config.output)
-
-      const trackPublicFiles = (dir, baseDir) => {
-        const files = readdirSync(dir)
-        for (const file of files) {
-          const fullPath = join(dir, file)
-          const stat = statSync(fullPath)
-
-          if (stat.isDirectory()) {
-            trackPublicFiles(fullPath, baseDir)
-          } else {
-            const relativePath = relative(baseDir, fullPath)
-            validFiles.add(join(config.output, relativePath))
+      const publicSummary = await syncPublicDirectory(publicDir, config.output, {
+        onFile: (filePath) => {
+          validFiles.add(filePath)
+        },
+        onChange: options.verbose
+          ? (change) => {
+            log(toTime() + dash + change.action + ': ' + change.path + '\n')
           }
-        }
-      }
-      trackPublicFiles(publicDir, publicDir)
+          : undefined
+      })
 
-      if (!options.verbose) {
-        spinner.succeed('Public directory copied')
+      if (options.verbose) {
+        log(toTime() + colours.gray(`${publicSummary.copied} copied, ${publicSummary.unchanged} unchanged\n`))
+      } else {
+        spinner.succeed(`Public directory synced (${publicSummary.copied} copied, ${publicSummary.unchanged} unchanged)`)
       }
     }
 
@@ -344,12 +349,11 @@ export async function buildCommand (config, options, logger = null) {
           return
         }
 
-        const files = readdirSync(dir)
-        for (const file of files) {
-          const fullPath = join(dir, file)
-          const stat = statSync(fullPath)
+        const entries = readdirSync(dir, { withFileTypes: true })
+        for (const entry of entries) {
+          const fullPath = join(dir, entry.name)
 
-          if (stat.isDirectory()) {
+          if (isDirectoryEntry(entry, fullPath)) {
             cleanupStaleFiles(fullPath)
             if (readdirSync(fullPath).length === 0) {
               rmdirSync(fullPath)

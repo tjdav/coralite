@@ -1,6 +1,6 @@
 import { test, describe, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync, mkdtempSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync, existsSync, readFileSync, readdirSync, lstatSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execSync } from 'node:child_process'
@@ -597,6 +597,139 @@ export default {
       })
 
       assert.strictEqual(existsSync(join(distDir, 'index.html')), true, 'single deleted page output must be regenerated')
+    })
+
+    test('syncs only changed public files and removes stale public outputs', () => {
+      const compDir = join(tmpDir, 'components')
+      const pageDir = join(tmpDir, 'pages')
+      const publicDir = join(tmpDir, 'public')
+      const distDir = join(tmpDir, 'dist')
+
+      mkdirSync(compDir, { recursive: true })
+      mkdirSync(pageDir, { recursive: true })
+      mkdirSync(join(publicDir, 'images'), { recursive: true })
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist',
+  public: 'public'
+}
+`)
+      writeFileSync(join(compDir, 'hello-card.html'), `
+<template id="hello-card">
+  <div>Hello</div>
+</template>
+`)
+      writeFileSync(join(pageDir, 'index.html'), '<!DOCTYPE html><html><body><hello-card></hello-card></body></html>')
+      writeFileSync(join(publicDir, 'robots.txt'), 'User-agent: *')
+      writeFileSync(join(publicDir, 'images', 'logo.txt'), 'v1')
+      writeFileSync(join(publicDir, 'keep.txt'), 'keep')
+
+      runCli('build --verbose', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+
+      const robotsOut = join(distDir, 'robots.txt')
+      const logoOut = join(distDir, 'images', 'logo.txt')
+      const keepOut = join(distDir, 'keep.txt')
+      const logoInode = lstatSync(logoOut).ino
+      const keepInode = lstatSync(keepOut).ino
+
+      const second = runCli('build --verbose', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+
+      assert.match(second, /0 copied, 3 unchanged/)
+      assert.equal(lstatSync(logoOut).ino, logoInode)
+      assert.equal(lstatSync(keepOut).ino, keepInode)
+
+      writeFileSync(join(publicDir, 'images', 'logo.txt'), 'version-two')
+      writeFileSync(join(publicDir, 'new.txt'), 'new')
+      rmSync(join(publicDir, 'robots.txt'))
+
+      const third = runCli('build --verbose', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+
+      assert.match(third, /2 copied, 1 unchanged/)
+      assert.equal(readFileSync(logoOut, 'utf8'), 'version-two')
+      assert.equal(readFileSync(join(distDir, 'new.txt'), 'utf8'), 'new')
+      assert.equal(existsSync(robotsOut), false)
+      assert.equal(readFileSync(keepOut, 'utf8'), 'keep')
+      assert.equal(lstatSync(keepOut).ino, keepInode)
+      assert.notEqual(lstatSync(logoOut).ino, logoInode)
+
+      const clean = runCli('build --clean --verbose', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+
+      assert.match(clean, /3 copied, 0 unchanged/)
+      assert.equal(readFileSync(logoOut, 'utf8'), 'version-two')
+      assert.equal(existsSync(robotsOut), false)
+    })
+
+    test('keeps public files winning over generated outputs and protects symlink targets during cleanup', (t) => {
+      const compDir = join(tmpDir, 'components')
+      const pageDir = join(tmpDir, 'pages')
+      const publicDir = join(tmpDir, 'public')
+      const distDir = join(tmpDir, 'dist')
+      const externalDir = join(tmpDir, 'external')
+
+      mkdirSync(compDir, { recursive: true })
+      mkdirSync(pageDir, { recursive: true })
+      mkdirSync(publicDir, { recursive: true })
+      mkdirSync(externalDir, { recursive: true })
+      writeFileSync(join(externalDir, 'keep.txt'), 'external')
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist',
+  public: 'public'
+}
+`)
+      writeFileSync(join(compDir, 'hello-card.html'), `
+<template id="hello-card">
+  <div>Hello</div>
+</template>
+`)
+      writeFileSync(join(pageDir, 'index.html'), '<!DOCTYPE html><html><body><hello-card></hello-card></body></html>')
+      writeFileSync(join(publicDir, 'index.html'), 'public index wins')
+
+      try {
+        symlinkSync(externalDir, join(publicDir, 'external-link'))
+      } catch {
+        t.skip('symlink creation is not available on this platform')
+        return
+      }
+
+      runCli('build', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+
+      assert.equal(readFileSync(join(distDir, 'index.html'), 'utf8'), 'public index wins')
+      assert.equal(lstatSync(join(distDir, 'external-link')).isSymbolicLink(), true)
+      assert.equal(existsSync(join(externalDir, 'keep.txt')), true)
+
+      runCli('build', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+      assert.equal(existsSync(join(externalDir, 'keep.txt')), true)
+
+      rmSync(join(publicDir, 'external-link'))
+      runCli('build', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      })
+      assert.equal(existsSync(join(distDir, 'external-link')), false)
+      assert.equal(existsSync(join(externalDir, 'keep.txt')), true)
     })
 
     test('errors when invoked with retired low-level flags -p or -o', () => {
