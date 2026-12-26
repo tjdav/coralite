@@ -1,0 +1,89 @@
+<template id="lists-horizontal-window">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .horizontal-window-container {
+      width: 480px;
+      height: 120px;
+      border: 1px solid #ccc;
+    }
+    .horizontal-window-item {
+      box-sizing: border-box;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #fffaf0;
+    }
+  </style>
+
+  <div class="horizontal-window-container" ref="container"></div>
+  <button id="horizontal-add-btn" ref="addBtn">Add Item</button>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const items = Array.from({ length: 300 }, (_, index) => ({
+        id: `window-${index}`,
+        text: `Window ${index}`
+      }))
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial: items
+      })
+
+      window.__horizontalWindowReachStartCount__ = 0
+      window.__horizontalWindowReachEndCount__ = 0
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        virtual: 'window',
+        size: 120,
+        gap: 10,
+        overscan: 2,
+        anchorTo: 'end',
+        followOnAppend: true,
+        scrollEndThreshold: 80,
+        reachThreshold: 60,
+        onReachStart () {
+          window.__horizontalWindowReachStartCount__++
+        },
+        onReachEnd () {
+          window.__horizontalWindowReachEndCount__++
+        },
+        create (item) {
+          const el = document.createElement('div')
+          el.className = 'horizontal-window-item'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      let count = items.length
+      function onAdd () {
+        const text = `Window ${count}`
+        store.append({
+          id: `window-${count}`,
+          text
+        })
+        count++
+      }
+
+      if (refs('addBtn')) {
+        refs('addBtn').addEventListener('click', onAdd)
+      }
+
+      window.__horizontalWindowHandle__ = handle
+      window.__horizontalWindowStore__ = store
+      window.__horizontalWindowReady__ = true
+    }
+  })
+</script>

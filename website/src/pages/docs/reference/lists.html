@@ -250,10 +250,13 @@
 
             <ul>
               <li><code>layout: 'linear'</code> (Default) — Standard single-column vertical list.</li>
+              <li><code>layout: 'horizontal'</code> — Single non-wrapping row that scrolls horizontally. Works in both normal and windowed bindings.</li>
               <li><code>layout: 'grid'</code> — Responsive multi-column CSS grid list. Configure with <code>lanes</code> or <code>laneWidth</code>.</li>
               <li><code>layout: 'masonry'</code> — Dynamic Pinterest-style masonry layout balancing columns by height.</li>
               <li><code>layout: 'table'</code> — Tabular list format with structured column headers.</li>
             </ul>
+
+            <p><code>grid</code>, <code>masonry</code>, and <code>table</code> keep their existing windowed-virtualization behavior. Horizontal lists are supported in both regular and <code>virtual: 'window'</code> bindings.</p>
 
             <code-block language="javascript" filename="Responsive Grid Example">
         lists.bind({
@@ -267,6 +270,32 @@
           create: (photo) => renderPhotoCard(photo)
         })
             </code-block>
+
+            <h3 id="horizontal-lists">Horizontal Lists</h3>
+
+            <p>Use <code>layout: 'horizontal'</code> for a single row of items that scrolls horizontally without wrapping. The plugin applies the horizontal flex row and <code>overflow-x: auto</code> container styles and restores them when the handle is destroyed.</p>
+
+            <code-block language="javascript" filename="Horizontal List Example">
+        lists.bind({
+          container: refs.chipRow,
+          store: chipStore,
+          signal,
+          layout: 'horizontal',
+          size: 120, // Item width; omit to keep authored CSS widths
+          gap: 12,
+          anchorTo: 'end',
+          followOnAppend: true,
+          create: (chip) => renderChip(chip)
+        })
+            </code-block>
+
+            <ul>
+              <li><code>size</code> specifies fixed item width in pixels. Omit it to keep authored CSS widths in normal mode. In windowed mode, omitted <code>size</code> or <code>size: 'measure'</code> measures rendered widths with <code>ResizeObserver</code>.</li>
+              <li><code>gap</code> sets horizontal spacing between items and inline headers.</li>
+              <li><code>anchorTo: 'end'</code>, <code>followOnAppend</code>, <code>scrollEndThreshold</code>, <code>scrollToKey</code>, <code>getAnchor</code>, and <code>onReachStart</code>/<code>onReachEnd</code> operate along the horizontal axis.</li>
+              <li>Grouped headers render inline before their group items. <code>stickyGroups</code> remains vertical-only and is ignored for horizontal layouts.</li>
+              <li>Horizontal lists currently assume left-to-right direction and do not mirror RTL layouts. The plugin emits a one-time console warning when a horizontal container is RTL.</li>
+            </ul>
 
             <h3 id="grouping-sticky-headers">Grouping & Sticky Headers</h3>
 

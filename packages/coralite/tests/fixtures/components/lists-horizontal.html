@@ -1,0 +1,76 @@
+<template id="lists-horizontal">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .horizontal-container {
+      width: 360px;
+      height: 120px;
+      border: 1px solid #ccc;
+    }
+    .horizontal-item {
+      box-sizing: border-box;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #f9f9f9;
+    }
+    .horizontal-header {
+      box-sizing: border-box;
+      height: 40px;
+      padding: 4px 8px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+  </style>
+
+  <div class="horizontal-container" ref="container"></div>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const items = [
+        { id: 'alpha-1', group: 'Alpha', text: 'Alpha 1' },
+        { id: 'alpha-2', group: 'Alpha', text: 'Alpha 2' },
+        { id: 'beta-1', group: 'Beta', text: 'Beta 1' },
+        { id: 'beta-2', group: 'Beta', text: 'Beta 2' }
+      ]
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial: items
+      })
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        size: 120,
+        gap: 10,
+        groupBy: item => item.group,
+        createHeader (groupKey) {
+          const header = document.createElement('div')
+          header.className = 'horizontal-header'
+          header.textContent = groupKey
+          return header
+        },
+        create (item) {
+          const el = document.createElement('div')
+          el.className = 'horizontal-item'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      window.__horizontalHandle__ = handle
+      window.__horizontalStore__ = store
+      window.__horizontalLists__ = lists
+      window.__horizontalReady__ = true
+    }
+  })
+</script>

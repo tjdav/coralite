@@ -343,6 +343,53 @@ export const listsPlugin = definePlugin({
         return computed
       }
 
+      const warnedRtlContainers = new WeakSet()
+
+      function warnRtlHorizontal (container) {
+        if (warnedRtlContainers.has(container)) {
+          return
+        }
+        let computedStyle
+        try {
+          const view = container.ownerDocument && container.ownerDocument.defaultView
+          if (view && typeof view.getComputedStyle === 'function') {
+            computedStyle = view.getComputedStyle(container)
+          } else if (typeof getComputedStyle === 'function') {
+            computedStyle = getComputedStyle(container)
+          }
+        } catch {
+          return
+        }
+        if (computedStyle && computedStyle.direction === 'rtl') {
+          warnedRtlContainers.add(container)
+          console.warn('lists.bind (layout: "horizontal"): horizontal lists currently assume left-to-right direction and do not mirror RTL layouts.')
+        }
+      }
+
+      function layoutHorizontal (items, widths, gap = 0, keyFn) {
+        const positions = new Array(items.length)
+        let currentX = 0
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i]
+          const k = getItemKey(item, keyFn, i)
+          const width = widths[i] || 64
+
+          positions[i] = {
+            key: k,
+            x: currentX,
+            y: 0,
+            width,
+            height: 0,
+            lane: 0
+          }
+
+          currentX += width + gap
+        }
+
+        return positions
+      }
+
       function layoutLinear (items, heights, containerWidth, gap = 0, keyFn) {
         const positions = new Array(items.length)
         let currentY = 0
@@ -511,9 +558,11 @@ export const listsPlugin = definePlugin({
           maxLanes = 6,
           gap = 0,
           columns = [],
-          containerWidth = 800
+          containerWidth = 800,
+          containerHeight = 0
         } = layoutOptions
 
+        const horizontal = layout === 'horizontal'
         const activeLanes = lanes === 'auto'
           ? computeLaneCount(containerWidth, laneWidth, minLaneWidth, maxLanes, gap)
           : Math.max(1, Number(lanes) || 1)
@@ -522,10 +571,12 @@ export const listsPlugin = definePlugin({
           ? (containerWidth - (gap * (activeLanes - 1))) / activeLanes
           : laneWidth
 
-        const signature = `${activeLanes}:${Math.round(actualLaneWidth)}:${Math.round(containerWidth)}`
+        const signature = horizontal
+          ? `horizontal:${Math.round(containerWidth)}:${Math.round(containerHeight)}`
+          : `${activeLanes}:${Math.round(actualLaneWidth)}:${Math.round(containerWidth)}`
         const headerEstimate = typeof layoutOptions.headerHeight === 'number' ? layoutOptions.headerHeight : 40
 
-        const heights = new Array(items.length)
+        const sizes = new Array(items.length)
         for (let i = 0; i < items.length; i++) {
           const item = items[i]
           const k = getItemKey(item, keyFn, i)
@@ -537,23 +588,25 @@ export const listsPlugin = definePlugin({
             }
           }
           const fallbackSize = item && item.__header ? headerEstimate : defaultSize
-          heights[i] = typeof measured === 'number' && measured > 0 ? measured : fallbackSize
+          sizes[i] = typeof measured === 'number' && measured > 0 ? measured : fallbackSize
         }
 
         switch (layout) {
+          case 'horizontal':
+            return layoutHorizontal(items, sizes, gap, keyFn)
           case 'grid':
-            return layoutGrid(items, heights, activeLanes, containerWidth, gap, keyFn)
+            return layoutGrid(items, sizes, activeLanes, containerWidth, gap, keyFn)
           case 'masonry':
-            return layoutMasonry(items, heights, activeLanes, containerWidth, gap, keyFn)
+            return layoutMasonry(items, sizes, activeLanes, containerWidth, gap, keyFn)
           case 'table':
-            return layoutTable(items, heights, columns, containerWidth, gap, keyFn)
+            return layoutTable(items, sizes, columns, containerWidth, gap, keyFn)
           case 'linear':
           default:
-            return layoutLinear(items, heights, containerWidth, gap, keyFn)
+            return layoutLinear(items, sizes, containerWidth, gap, keyFn)
         }
       }
 
-      function computeVisibleRange (positions, virtualScrollTop, viewportHeight, overscan = 0) {
+      function computeVisibleRange (positions, virtualScrollTop, viewportHeight, overscan = 0, horizontal = false) {
         if (!positions || positions.length === 0) {
           return {
             startIndex: 0,
@@ -561,8 +614,8 @@ export const listsPlugin = definePlugin({
           }
         }
 
-        const scrollTop = Math.max(0, virtualScrollTop)
-        const scrollBottom = scrollTop + Math.max(0, viewportHeight)
+        const start = Math.max(0, virtualScrollTop)
+        const end = start + Math.max(0, viewportHeight)
 
         let low = 0
         let high = positions.length - 1
@@ -570,7 +623,8 @@ export const listsPlugin = definePlugin({
 
         while (low <= high) {
           const mid = (low + high) >> 1
-          if (positions[mid].y <= scrollTop) {
+          const positionStart = horizontal ? positions[mid].x : positions[mid].y
+          if (positionStart <= start) {
             startIndex = mid
             low = mid + 1
           } else {
@@ -579,7 +633,11 @@ export const listsPlugin = definePlugin({
         }
 
         let endIndex = startIndex
-        while (endIndex < positions.length - 1 && positions[endIndex].y < scrollBottom) {
+        while (endIndex < positions.length - 1) {
+          const positionStart = horizontal ? positions[endIndex].x : positions[endIndex].y
+          if (positionStart >= end) {
+            break
+          }
           endIndex++
         }
 
@@ -592,7 +650,7 @@ export const listsPlugin = definePlugin({
         }
       }
 
-      function computeScrollTopFromAnchor (anchor, positions, anchorTo = 'start', viewportHeight = 0) {
+      function computeScrollOffsetFromAnchor (anchor, positions, anchorTo = 'start', viewportSize = 0, horizontal = false) {
         if (!anchor || !positions || positions.length === 0) {
           return 0
         }
@@ -602,11 +660,14 @@ export const listsPlugin = definePlugin({
           return 0
         }
 
+        const itemStart = horizontal ? item.x : item.y
+        const itemSize = horizontal ? item.width : item.height
+
         if (anchorTo === 'end') {
-          return ((item.y + item.height) - viewportHeight) + (anchor.offset || 0)
+          return ((itemStart + itemSize) - viewportSize) + (anchor.offset || 0)
         }
 
-        return item.y + (anchor.offset || 0)
+        return itemStart + (anchor.offset || 0)
       }
 
       function reanchorOnRemove (removedKey, anchor, positions, anchorTo = 'start') {
@@ -645,7 +706,7 @@ export const listsPlugin = definePlugin({
         }
       }
 
-      function createMeasurementCache (_defaultSize = 64) {
+      function createMeasurementCache (_defaultSize = 64, { horizontal = false } = {}) {
         const cache = new Map()
         let observer = null
         const observedElements = new Map()
@@ -662,22 +723,34 @@ export const listsPlugin = definePlugin({
                 continue
               }
               const { key, getSignature, onResize } = info
-              const height = entry.contentRect ? entry.contentRect.height : el.clientHeight
-              if (height > 0) {
+              let size
+              if (horizontal) {
+                size = el.getBoundingClientRect().width
+              } else if (entry.contentRect) {
+                size = entry.contentRect.height
+              } else {
+                size = el.clientHeight
+              }
+              if (size > 0) {
                 const sig = typeof getSignature === 'function' ? getSignature() : undefined
                 let itemMap = cache.get(key)
                 if (!itemMap) {
                   itemMap = new Map()
                   cache.set(key, itemMap)
                 }
-                const oldHeight = sig ? itemMap.get(sig) : itemMap.get('default')
+                const oldSize = sig ? itemMap.get(sig) : itemMap.get('default')
                 if (sig) {
-                  itemMap.set(sig, height)
+                  itemMap.set(sig, size)
                 }
-                itemMap.set('default', height)
+                itemMap.set('default', size)
 
-                if (typeof onResize === 'function' && oldHeight !== undefined && Math.abs(oldHeight - height) > 1) {
-                  onResize(key, height)
+                if (typeof onResize === 'function') {
+                  const shouldNotify = oldSize === undefined
+                    ? horizontal
+                    : Math.abs(oldSize - size) > 1
+                  if (shouldNotify) {
+                    onResize(key, size)
+                  }
                 }
               }
             }
@@ -696,16 +769,16 @@ export const listsPlugin = definePlugin({
             return itemMap.get('default')
           },
 
-          set (key, height, signature) {
+          set (key, size, signature) {
             let itemMap = cache.get(key)
             if (!itemMap) {
               itemMap = new Map()
               cache.set(key, itemMap)
             }
             if (signature) {
-              itemMap.set(signature, height)
+              itemMap.set(signature, size)
             }
-            itemMap.set('default', height)
+            itemMap.set('default', size)
           },
 
           observe (element, key, getSignature, onResize) {
@@ -747,7 +820,7 @@ export const listsPlugin = definePlugin({
         }
       }
 
-      function setupInfiniteScroll ({ container, onReachStart, onReachEnd, reachThreshold = 200 }) {
+      function setupInfiniteScroll ({ container, onReachStart, onReachEnd, reachThreshold = 200, horizontal = false }) {
         if (
           typeof document === 'undefined' ||
           typeof IntersectionObserver === 'undefined' ||
@@ -767,17 +840,25 @@ export const listsPlugin = definePlugin({
 
         if (onReachStart) {
           topSentinel = document.createElement('div')
-          topSentinel.className = 'lists-infinite-sentinel lists-infinite-sentinel-top'
-          topSentinel.style.cssText = 'height: 1px; width: 100%; pointer-events: none; visibility: hidden;'
+          topSentinel.className = horizontal
+            ? 'lists-infinite-sentinel lists-infinite-sentinel-left'
+            : 'lists-infinite-sentinel lists-infinite-sentinel-top'
+          topSentinel.style.cssText = horizontal
+            ? 'width: 1px; height: 1px; flex: 0 0 1px; pointer-events: none; visibility: hidden;'
+            : 'height: 1px; width: 100%; pointer-events: none; visibility: hidden;'
         }
 
         if (onReachEnd) {
           bottomSentinel = document.createElement('div')
-          bottomSentinel.className = 'lists-infinite-sentinel lists-infinite-sentinel-bottom'
-          bottomSentinel.style.cssText = 'height: 1px; width: 100%; pointer-events: none; visibility: hidden;'
+          bottomSentinel.className = horizontal
+            ? 'lists-infinite-sentinel lists-infinite-sentinel-right'
+            : 'lists-infinite-sentinel lists-infinite-sentinel-bottom'
+          bottomSentinel.style.cssText = horizontal
+            ? 'width: 1px; height: 1px; flex: 0 0 1px; pointer-events: none; visibility: hidden;'
+            : 'height: 1px; width: 100%; pointer-events: none; visibility: hidden;'
         }
 
-        const marginStr = `${reachThreshold}px 0px`
+        const marginStr = horizontal ? `0px ${reachThreshold}px` : `${reachThreshold}px 0px`
         observer = new IntersectionObserver((entries) => {
           for (const entry of entries) {
             if (!entry.isIntersecting) {
@@ -935,7 +1016,7 @@ export const listsPlugin = definePlugin({
           create,
           update,
           key: customKeyFn,
-          size: defaultSize = 64,
+          size: sizeOption,
           overscan = 3,
           anchorTo = 'start',
           followOnAppend = false,
@@ -957,6 +1038,15 @@ export const listsPlugin = definePlugin({
           stickyGroups = false
         } = opts
 
+        const horizontal = layout === 'horizontal'
+        const fixedHorizontalWidth = horizontal &&
+          typeof sizeOption === 'number' &&
+          Number.isFinite(sizeOption) &&
+          sizeOption > 0
+        const defaultSize = typeof sizeOption === 'number' && Number.isFinite(sizeOption) && sizeOption > 0
+          ? sizeOption
+          : 64
+
         if (!container || typeof container !== 'object' || !container.appendChild) {
           throw createCoraliteError('lists.bind (virtual: window): container must be a DOM element')
         }
@@ -976,7 +1066,7 @@ export const listsPlugin = definePlugin({
 
         let destroyed = false
         const elementMap = new Map()
-        const measurements = createMeasurementCache(defaultSize)
+        const measurements = createMeasurementCache(defaultSize, { horizontal })
 
         const isDynamicMeasure = true
 
@@ -987,8 +1077,44 @@ export const listsPlugin = definePlugin({
           return container.clientWidth || 800
         }
 
-        function getViewportHeight () {
+        function getContainerHeight () {
           return container.clientHeight || 400
+        }
+
+        function getViewportSize () {
+          return horizontal ? getContainerWidth() : getContainerHeight()
+        }
+
+        function getScrollOffset () {
+          return horizontal ? (container.scrollLeft || 0) : (container.scrollTop || 0)
+        }
+
+        function getScrollExtent () {
+          return horizontal ? (container.scrollWidth || 0) : (container.scrollHeight || 0)
+        }
+
+        function setScrollOffset (value) {
+          if (horizontal) {
+            container.scrollLeft = value
+          } else {
+            container.scrollTop = value
+          }
+        }
+
+        function scrollToOffset (value, behavior) {
+          if (behavior === 'smooth' && typeof container.scrollTo === 'function') {
+            const scrollOptions = {
+              behavior: 'smooth'
+            }
+            if (horizontal) {
+              scrollOptions.left = value
+            } else {
+              scrollOptions.top = value
+            }
+            container.scrollTo(scrollOptions)
+            return
+          }
+          setScrollOffset(value)
         }
 
         function getLayoutOptions () {
@@ -1001,32 +1127,46 @@ export const listsPlugin = definePlugin({
             gap,
             columns,
             headerHeight,
-            containerWidth: getContainerWidth()
+            containerWidth: getContainerWidth(),
+            containerHeight: getContainerHeight()
           }
+        }
+
+        function getMeasurementSignature () {
+          if (horizontal) {
+            return `horizontal:${Math.round(getContainerWidth())}:${Math.round(getContainerHeight())}`
+          }
+          const activeLanes = lanes === 'auto'
+            ? computeLaneCount(getContainerWidth(), laneWidth, minLaneWidth, maxLanes, gap)
+            : Math.max(1, Number(lanes) || 1)
+          const actualLaneWidth = (layout === 'grid' || layout === 'masonry')
+            ? (getContainerWidth() - (gap * (activeLanes - 1))) / activeLanes
+            : laneWidth
+          return `${activeLanes}:${Math.round(actualLaneWidth)}:${Math.round(getContainerWidth())}`
         }
 
         let positions = computePositions(items, effectiveKey, measurements, defaultSize, getLayoutOptions())
 
-        function getTotalHeight () {
+        function getTotalExtent () {
           if (positions.length === 0) {
             return 0
           }
-          let maxBottom = 0
+          let maxExtent = 0
           for (let i = 0; i < positions.length; i++) {
             const p = positions[i]
-            const b = p.y + p.height
-            if (b > maxBottom) {
-              maxBottom = b
+            const extent = horizontal ? p.x + p.width : p.y + p.height
+            if (extent > maxExtent) {
+              maxExtent = extent
             }
           }
-          return maxBottom
+          return maxExtent
         }
 
         const MAX_SAFE_HEIGHT = 33_000_000
         function getScale () {
-          const totalHeight = getTotalHeight()
-          if (totalHeight > MAX_SAFE_HEIGHT) {
-            return MAX_SAFE_HEIGHT / totalHeight
+          const totalExtent = getTotalExtent()
+          if (totalExtent > MAX_SAFE_HEIGHT) {
+            return MAX_SAFE_HEIGHT / totalExtent
           }
           return 1
         }
@@ -1044,50 +1184,100 @@ export const listsPlugin = definePlugin({
           if (!followOnAppend) {
             return false
           }
-          const totalHeight = getTotalHeight()
+          const totalExtent = getTotalExtent()
           const scale = getScale()
-          const viewportHeight = getViewportHeight()
-          const currentScrollTop = container.scrollTop || 0
-          const maxScrollTop = Math.max(0, (totalHeight * scale) - viewportHeight)
-          return (maxScrollTop - currentScrollTop) <= scrollEndThreshold
+          const viewportSize = getViewportSize()
+          const currentOffset = getScrollOffset()
+          const maxOffset = Math.max(0, (totalExtent * scale) - viewportSize)
+          return (maxOffset - currentOffset) <= scrollEndThreshold
         }
 
+        let restoreLayoutStyles = null
         if (container.style) {
-          container.style.overflowAnchor = 'none'
-          if (layout !== 'linear' && container.style.position !== 'relative' && container.style.position !== 'absolute' && container.style.position !== 'fixed') {
-            container.style.position = 'relative'
+          const style = container.style
+          const previous = {
+            overflowAnchor: style.overflowAnchor,
+            position: style.position
           }
+          if (horizontal) {
+            previous.display = style.display
+            previous.flexDirection = style.flexDirection
+            previous.flexWrap = style.flexWrap
+            previous.alignItems = style.alignItems
+            previous.overflowX = style.overflowX
+            style.display = 'flex'
+            style.flexDirection = 'row'
+            style.flexWrap = 'nowrap'
+            style.alignItems = 'flex-start'
+            style.overflowX = 'auto'
+            warnRtlHorizontal(container)
+          }
+          style.overflowAnchor = 'none'
+          if ((horizontal || layout !== 'linear') && style.position !== 'relative' && style.position !== 'absolute' && style.position !== 'fixed') {
+            style.position = 'relative'
+          }
+          restoreLayoutStyles = () => {
+            style.overflowAnchor = previous.overflowAnchor
+            if (horizontal) {
+              style.display = previous.display
+              style.flexDirection = previous.flexDirection
+              style.flexWrap = previous.flexWrap
+              style.alignItems = previous.alignItems
+              style.overflowX = previous.overflowX
+            }
+            if (horizontal || layout !== 'linear') {
+              style.position = previous.position
+            }
+          }
+        } else if (horizontal) {
+          warnRtlHorizontal(container)
         }
 
         const { topSentinel, bottomSentinel, disconnect: disconnectInfinite } = setupInfiniteScroll({
           container,
           onReachStart,
           onReachEnd,
-          reachThreshold
+          reachThreshold,
+          horizontal
         })
 
         let topSpacer = null
         let bottomSpacer = null
 
         topSpacer = document.createElement('div')
-        topSpacer.className = 'lists-virtual-spacer lists-virtual-spacer-top'
-        topSpacer.style.cssText = 'width: 100%; height: 0px; pointer-events: none;'
+        topSpacer.className = horizontal
+          ? 'lists-virtual-spacer lists-virtual-spacer-left'
+          : 'lists-virtual-spacer lists-virtual-spacer-top'
+        topSpacer.style.cssText = horizontal
+          ? 'width: 0px; height: 1px; flex: 0 0 auto; pointer-events: none;'
+          : 'width: 100%; height: 0px; pointer-events: none;'
 
         bottomSpacer = document.createElement('div')
-        bottomSpacer.className = 'lists-virtual-spacer lists-virtual-spacer-bottom'
-        bottomSpacer.style.cssText = 'width: 100%; height: 0px; pointer-events: none;'
+        bottomSpacer.className = horizontal
+          ? 'lists-virtual-spacer lists-virtual-spacer-right'
+          : 'lists-virtual-spacer lists-virtual-spacer-bottom'
+        bottomSpacer.style.cssText = horizontal
+          ? 'width: 0px; height: 1px; flex: 0 0 auto; pointer-events: none;'
+          : 'width: 100%; height: 0px; pointer-events: none;'
 
         let stickyHeaderEl = null
         let stickyGroupKey = null
 
-        if (stickyGroups && typeof createHeader === 'function') {
+        if (stickyGroups && !horizontal && typeof createHeader === 'function') {
           stickyHeaderEl = document.createElement('div')
           stickyHeaderEl.className = 'lists-sticky-header-container'
           stickyHeaderEl.style.cssText = 'position: sticky; top: 0; left: 0; right: 0; z-index: 10; pointer-events: auto;'
         }
 
+        function getElementKey (item) {
+          if (item && item.__header && item.key) {
+            return item.key
+          }
+          return effectiveKey(item)
+        }
+
         function createElementForItem (item) {
-          const k = effectiveKey(item)
+          const k = getElementKey(item)
           const existing = elementMap.get(k)
           if (existing) {
             return existing
@@ -1113,15 +1303,7 @@ export const listsPlugin = definePlugin({
           elementMap.set(k, el)
 
           if (isDynamicMeasure) {
-            measurements.observe(el, k, () => {
-              const activeLanes = lanes === 'auto'
-                ? computeLaneCount(getContainerWidth(), laneWidth, minLaneWidth, maxLanes, gap)
-                : Math.max(1, Number(lanes) || 1)
-              const actualLaneWidth = (layout === 'grid' || layout === 'masonry')
-                ? (getContainerWidth() - (gap * (activeLanes - 1))) / activeLanes
-                : laneWidth
-              return `${activeLanes}:${Math.round(actualLaneWidth)}:${Math.round(getContainerWidth())}`
-            }, () => {
+            measurements.observe(el, k, getMeasurementSignature, () => {
               if (!destroyed) {
                 positions = computePositions(items, effectiveKey, measurements, defaultSize, getLayoutOptions())
                 renderVisibleWindow()
@@ -1137,25 +1319,33 @@ export const listsPlugin = definePlugin({
             return
           }
 
-          const viewportHeight = getViewportHeight()
+          const viewportSize = getViewportSize()
           const scale = getScale()
-          const scrollTop = container.scrollTop || 0
-          const virtualScrollTop = scrollTop / scale
+          const scrollOffset = getScrollOffset()
+          const virtualScrollOffset = scrollOffset / scale
 
           const { startIndex, endIndex } = computeVisibleRange(
             positions,
-            virtualScrollTop,
-            viewportHeight,
-            overscan
+            virtualScrollOffset,
+            viewportSize,
+            overscan,
+            horizontal
           )
 
+          const setSpacerSize = (spacer, size) => {
+            if (!spacer) {
+              return
+            }
+            if (horizontal) {
+              spacer.style.width = `${Math.max(0, size)}px`
+            } else {
+              spacer.style.height = `${Math.max(0, size)}px`
+            }
+          }
+
           if (startIndex > endIndex || positions.length === 0) {
-            if (topSpacer) {
-              topSpacer.style.height = '0px'
-            }
-            if (bottomSpacer) {
-              bottomSpacer.style.height = '0px'
-            }
+            setSpacerSize(topSpacer, 0)
+            setSpacerSize(bottomSpacer, 0)
 
             const emptyNodes = []
             if (topSentinel) {
@@ -1177,16 +1367,22 @@ export const listsPlugin = definePlugin({
           const startPos = positions[startIndex]
           const endPos = positions[endIndex]
 
-          const topSpacerHeight = (startPos ? startPos.y : 0) * scale
-          const totalHeight = getTotalHeight()
-          const bottomSpacerHeight = (totalHeight - (endPos ? (endPos.y + endPos.height) : totalHeight)) * scale
+          let startCoordinate = 0
+          if (startPos) {
+            startCoordinate = horizontal ? startPos.x : startPos.y
+          }
+          const totalExtent = getTotalExtent()
+          let endCoordinate = totalExtent
+          if (endPos) {
+            endCoordinate = horizontal ? endPos.x + endPos.width : endPos.y + endPos.height
+          }
+          const topSpacerSize = startCoordinate * scale
+          const bottomSpacerSize = horizontal
+            ? (totalExtent - startCoordinate) * scale
+            : (totalExtent - endCoordinate) * scale
 
-          if (topSpacer) {
-            topSpacer.style.height = `${Math.max(0, topSpacerHeight)}px`
-          }
-          if (bottomSpacer) {
-            bottomSpacer.style.height = `${Math.max(0, bottomSpacerHeight)}px`
-          }
+          setSpacerSize(topSpacer, topSpacerSize)
+          setSpacerSize(bottomSpacer, bottomSpacerSize)
 
           const visibleKeys = new Set()
           const newRenderedNodes = []
@@ -1203,7 +1399,7 @@ export const listsPlugin = definePlugin({
             if (!item) {
               continue
             }
-            const k = effectiveKey(item)
+            const k = getElementKey(item)
             visibleKeys.add(k)
 
             const el = createElementForItem(item)
@@ -1211,9 +1407,18 @@ export const listsPlugin = definePlugin({
               const pos = positions[i]
               if (pos && layout !== 'linear' && el.style) {
                 el.style.position = 'absolute'
-                el.style.left = `${pos.x}px`
-                el.style.top = `${pos.y * scale}px`
-                el.style.width = `${pos.width}px`
+                if (horizontal) {
+                  el.style.left = '0px'
+                  el.style.top = '0px'
+                  el.style.transform = `translateX(${pos.x * scale}px)`
+                  if (fixedHorizontalWidth && !(item && item.__header)) {
+                    el.style.width = `${pos.width}px`
+                  }
+                } else {
+                  el.style.left = `${pos.x}px`
+                  el.style.top = `${pos.y * scale}px`
+                  el.style.width = `${pos.width}px`
+                }
               }
               newRenderedNodes.push(el)
             }
@@ -1241,15 +1446,17 @@ export const listsPlugin = definePlugin({
 
           container.replaceChildren(...newRenderedNodes)
 
-          updateStickyHeader(virtualScrollTop, scale)
+          updateStickyHeader(virtualScrollOffset, scale)
 
           if (anchorTo === 'end') {
-            const scrollBottom = virtualScrollTop + viewportHeight
+            const scrollEnd = virtualScrollOffset + viewportSize
             let anchorIdx = endIndex
             for (let i = startIndex; i <= endIndex; i++) {
               if (positions[i]) {
-                const itemBottom = positions[i].y + positions[i].height
-                if (itemBottom >= scrollBottom) {
+                const itemEnd = horizontal
+                  ? positions[i].x + positions[i].width
+                  : positions[i].y + positions[i].height
+                if (itemEnd >= scrollEnd) {
                   anchorIdx = i
                   break
                 }
@@ -1257,17 +1464,20 @@ export const listsPlugin = definePlugin({
             }
             if (positions[anchorIdx]) {
               const anchorItem = positions[anchorIdx]
-              const itemBottom = anchorItem.y + anchorItem.height
+              const itemEnd = horizontal
+                ? anchorItem.x + anchorItem.width
+                : anchorItem.y + anchorItem.height
               anchor = {
                 key: anchorItem.key,
-                offset: scrollBottom - itemBottom
+                offset: scrollEnd - itemEnd
               }
             }
           } else {
             if (positions[startIndex]) {
+              const itemStart = horizontal ? positions[startIndex].x : positions[startIndex].y
               anchor = {
                 key: positions[startIndex].key,
-                offset: virtualScrollTop - positions[startIndex].y
+                offset: virtualScrollOffset - itemStart
               }
             }
           }
@@ -1341,10 +1551,10 @@ export const listsPlugin = definePlugin({
               lastContainerWidth = newWidth
               positions = computePositions(items, effectiveKey, measurements, defaultSize, getLayoutOptions())
               if (anchor) {
-                const viewportHeight = getViewportHeight()
-                const derivedVirtualScrollTop = computeScrollTopFromAnchor(anchor, positions, anchorTo, viewportHeight)
+                const viewportSize = getViewportSize()
+                const derivedOffset = computeScrollOffsetFromAnchor(anchor, positions, anchorTo, viewportSize, horizontal)
                 const scale = getScale()
-                container.scrollTop = derivedVirtualScrollTop * scale
+                setScrollOffset(derivedOffset * scale)
               }
               renderVisibleWindow()
             }
@@ -1352,14 +1562,21 @@ export const listsPlugin = definePlugin({
           containerObserver.observe(container)
         }
 
+        let initialOffset = null
         if (anchorTo === 'end') {
-          const totalHeight = getTotalHeight()
+          const totalExtent = getTotalExtent()
           const scale = getScale()
-          const viewportHeight = getViewportHeight()
-          container.scrollTop = Math.max(container.scrollHeight || 0, (totalHeight * scale) - viewportHeight)
+          const viewportSize = getViewportSize()
+          initialOffset = Math.max(getScrollExtent(), (totalExtent * scale) - viewportSize)
+          setScrollOffset(initialOffset)
         }
 
         renderVisibleWindow()
+
+        if (initialOffset !== null && Math.abs(getScrollOffset() - initialOffset) > 1) {
+          setScrollOffset(initialOffset)
+          renderVisibleWindow()
+        }
 
         function handleStoreChange (changes) {
           if (destroyed || !changes || changes.length === 0) {
@@ -1409,12 +1626,12 @@ export const listsPlugin = definePlugin({
                 if (anchor && anchor.key === removedKey) {
                   anchor = reanchorOnRemove(removedKey, anchor, oldPositions, anchorTo)
                   if (anchor) {
-                    const viewportHeight = getViewportHeight()
-                    const derivedVirtualScrollTop = computeScrollTopFromAnchor(anchor, positions, anchorTo, viewportHeight)
+                    const viewportSize = getViewportSize()
+                    const derivedOffset = computeScrollOffsetFromAnchor(anchor, positions, anchorTo, viewportSize, horizontal)
                     const scale = getScale()
-                    container.scrollTop = derivedVirtualScrollTop * scale
+                    setScrollOffset(derivedOffset * scale)
                   } else {
-                    container.scrollTop = 0
+                    setScrollOffset(0)
                   }
                 }
                 break
@@ -1436,19 +1653,11 @@ export const listsPlugin = definePlugin({
           renderVisibleWindow()
 
           if (mustFollow) {
-            const newTotalHeight = getTotalHeight()
+            const newTotalExtent = getTotalExtent()
             const scale = getScale()
-            const viewportHeight = getViewportHeight()
-            const targetScrollTop = Math.max(0, (newTotalHeight * scale) - viewportHeight)
-
-            if (followOnAppend === 'smooth' && typeof container.scrollTo === 'function') {
-              container.scrollTo({
-                top: targetScrollTop,
-                behavior: 'smooth'
-              })
-            } else {
-              container.scrollTop = targetScrollTop
-            }
+            const viewportSize = getViewportSize()
+            const targetOffset = Math.max(0, (newTotalExtent * scale) - viewportSize)
+            scrollToOffset(targetOffset, followOnAppend === 'smooth' ? 'smooth' : 'auto')
           }
         }
 
@@ -1459,7 +1668,7 @@ export const listsPlugin = definePlugin({
             return
           }
 
-          const viewportHeight = getViewportHeight()
+          const viewportSize = getViewportSize()
 
           for (let i = 0; i < 2; i++) {
             const pos = positions.find((p) => p.key === keyToScroll)
@@ -1468,36 +1677,39 @@ export const listsPlugin = definePlugin({
             }
 
             const scale = getScale()
-            const currentVirtualScrollTop = (container.scrollTop || 0) / scale
+            const currentVirtualOffset = getScrollOffset() / scale
 
             let effectiveAlign = align
             if (align === 'auto') {
-              const itemTop = pos.y
-              const itemBottom = pos.y + pos.height
-              const vTop = currentVirtualScrollTop
-              const vBottom = vTop + viewportHeight
+              const itemStart = horizontal ? pos.x : pos.y
+              const itemSize = horizontal ? pos.width : pos.height
+              const itemEnd = itemStart + itemSize
+              const viewStart = currentVirtualOffset
+              const viewEnd = viewStart + viewportSize
 
-              if (itemTop >= vTop && itemBottom <= vBottom) {
+              if (itemStart >= viewStart && itemEnd <= viewEnd) {
                 return
               }
-              if (itemTop < vTop) {
+              if (itemStart < viewStart) {
                 effectiveAlign = 'start'
               } else {
                 effectiveAlign = 'end'
               }
             }
 
+            const itemStart = horizontal ? pos.x : pos.y
+            const itemSize = horizontal ? pos.width : pos.height
             let targetVirtual = 0
             if (effectiveAlign === 'start') {
-              targetVirtual = pos.y
+              targetVirtual = itemStart
             } else if (effectiveAlign === 'center') {
-              targetVirtual = (pos.y + (pos.height / 2)) - (viewportHeight / 2)
+              targetVirtual = (itemStart + (itemSize / 2)) - (viewportSize / 2)
             } else if (effectiveAlign === 'end') {
-              targetVirtual = (pos.y + pos.height) - viewportHeight
+              targetVirtual = (itemStart + itemSize) - viewportSize
             }
 
-            const targetScrollTop = Math.max(0, targetVirtual * scale)
-            container.scrollTop = targetScrollTop
+            const targetOffset = Math.max(0, targetVirtual * scale)
+            setScrollOffset(targetOffset)
             renderVisibleWindow()
           }
         }
@@ -1523,11 +1735,9 @@ export const listsPlugin = definePlugin({
           measurements.disconnect()
           disconnectInfinite()
 
-          if (container.style) {
-            container.style.overflowAnchor = ''
-            if (layout !== 'linear') {
-              container.style.position = ''
-            }
+          if (restoreLayoutStyles) {
+            restoreLayoutStyles()
+            restoreLayoutStyles = null
           }
 
           if (stickyHeaderEl && stickyHeaderEl.parentNode === container) {
@@ -1577,8 +1787,17 @@ export const listsPlugin = definePlugin({
           signal,
           onReachStart,
           onReachEnd,
-          reachThreshold = 200
+          reachThreshold = 200,
+          layout = 'linear',
+          size: sizeOption,
+          gap = 0
         } = opts
+
+        const horizontal = layout === 'horizontal'
+        const fixedHorizontalWidth = horizontal &&
+          typeof sizeOption === 'number' &&
+          Number.isFinite(sizeOption) &&
+          sizeOption > 0
 
         let effectiveVirtual = virtual
         if (effectiveVirtual === 'auto') {
@@ -1617,9 +1836,49 @@ export const listsPlugin = definePlugin({
         let rawItems = store.values()
         let { flatItems: items } = groupItems(rawItems, groupBy)
 
+        let restoreHorizontalStyles = null
+        if (horizontal) {
+          if (container.style) {
+            const style = container.style
+            const previous = {
+              display: style.display,
+              flexDirection: style.flexDirection,
+              flexWrap: style.flexWrap,
+              alignItems: style.alignItems,
+              overflowX: style.overflowX
+            }
+            const hasExplicitGap = Object.prototype.hasOwnProperty.call(opts, 'gap')
+            if (hasExplicitGap) {
+              previous.columnGap = style.columnGap
+              style.columnGap = `${gap}px`
+            }
+            style.display = 'flex'
+            style.flexDirection = 'row'
+            style.flexWrap = 'nowrap'
+            style.alignItems = 'flex-start'
+            style.overflowX = 'auto'
+            restoreHorizontalStyles = () => {
+              style.display = previous.display
+              style.flexDirection = previous.flexDirection
+              style.flexWrap = previous.flexWrap
+              style.alignItems = previous.alignItems
+              style.overflowX = previous.overflowX
+              if (hasExplicitGap) {
+                style.columnGap = previous.columnGap
+              }
+            }
+          }
+          warnRtlHorizontal(container)
+        }
+
         function shouldFollow () {
           if (!followOnAppend) {
             return false
+          }
+          if (horizontal) {
+            const currentScrollLeft = container.scrollLeft || 0
+            const maxScrollLeft = Math.max(0, (container.scrollWidth || 0) - (container.clientWidth || 0))
+            return (maxScrollLeft - currentScrollLeft) <= scrollEndThreshold
           }
           const currentScrollTop = container.scrollTop || 0
           const maxScrollTop = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0))
@@ -1630,7 +1889,8 @@ export const listsPlugin = definePlugin({
           container,
           onReachStart,
           onReachEnd,
-          reachThreshold
+          reachThreshold,
+          horizontal
         })
 
         if (topSentinel && container.firstChild) {
@@ -1639,8 +1899,15 @@ export const listsPlugin = definePlugin({
           container.appendChild(topSentinel)
         }
 
+        function getElementKey (item) {
+          if (item && item.__header && item.key) {
+            return item.key
+          }
+          return effectiveKey(item)
+        }
+
         function createElementForItem (item) {
-          const k = effectiveKey(item)
+          const k = getElementKey(item)
           const existing = elementMap.get(k)
           if (existing) {
             return existing
@@ -1661,6 +1928,14 @@ export const listsPlugin = definePlugin({
 
           if (!el || !(el instanceof HTMLElement)) {
             return null
+          }
+
+          if (horizontal && el.style) {
+            el.style.flexShrink = '0'
+            if (fixedHorizontalWidth && !(item && item.__header)) {
+              el.style.width = `${sizeOption}px`
+              el.style.flexBasis = `${sizeOption}px`
+            }
           }
 
           elementMap.set(k, el)
@@ -1693,7 +1968,11 @@ export const listsPlugin = definePlugin({
         renderAll()
 
         if (anchorTo === 'end') {
-          container.scrollTop = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0))
+          if (horizontal) {
+            container.scrollLeft = Math.max(0, (container.scrollWidth || 0) - (container.clientWidth || 0))
+          } else {
+            container.scrollTop = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0))
+          }
         }
 
         function handleStoreChange (changes) {
@@ -1818,14 +2097,26 @@ export const listsPlugin = definePlugin({
           }
 
           if (mustFollow) {
-            const targetScrollTop = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0))
-            if (followOnAppend === 'smooth' && typeof container.scrollTo === 'function') {
-              container.scrollTo({
-                top: targetScrollTop,
-                behavior: 'smooth'
-              })
+            if (horizontal) {
+              const targetScrollLeft = Math.max(0, (container.scrollWidth || 0) - (container.clientWidth || 0))
+              if (followOnAppend === 'smooth' && typeof container.scrollTo === 'function') {
+                container.scrollTo({
+                  left: targetScrollLeft,
+                  behavior: 'smooth'
+                })
+              } else {
+                container.scrollLeft = targetScrollLeft
+              }
             } else {
-              container.scrollTop = targetScrollTop
+              const targetScrollTop = Math.max(0, (container.scrollHeight || 0) - (container.clientHeight || 0))
+              if (followOnAppend === 'smooth' && typeof container.scrollTo === 'function') {
+                container.scrollTo({
+                  top: targetScrollTop,
+                  behavior: 'smooth'
+                })
+              } else {
+                container.scrollTop = targetScrollTop
+              }
             }
           }
         }
@@ -1841,6 +2132,10 @@ export const listsPlugin = definePlugin({
           disconnectInfinite()
           unsubscribe()
           elementMap.clear()
+          if (restoreHorizontalStyles) {
+            restoreHorizontalStyles()
+            restoreHorizontalStyles = null
+          }
         }
 
         if (signal && typeof signal.addEventListener === 'function') {
