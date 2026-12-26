@@ -2,6 +2,7 @@ import { execSync } from 'child_process'
 import { readFileSync, existsSync } from 'fs'
 import path from 'path'
 import semver from 'semver'
+import { normalizeReleaseMarkdown } from './release-markdown.js'
 
 /**
  * Parses owner and repo slug from a GitHub URL or string.
@@ -286,7 +287,7 @@ export async function createOrUpdateGitHubRelease ({
   const releaseTitle = title || tag
   const isPre = prerelease !== null ? prerelease : isPrerelease(tag)
   const ghToken = token || process.env.GITHUB_TOKEN || process.env.GH_TOKEN
-  const cleanedBody = stripLeadingHeading(body, tag, releaseTitle)
+  const cleanedBody = normalizeReleaseMarkdown(stripLeadingHeading(body, tag, releaseTitle))
 
   const activeFetch = fetchFn || (typeof globalThis.fetch === 'function' ? globalThis.fetch : null)
 

@@ -31,6 +31,20 @@ describe('Changelog entry generator & timeline conversion', () => {
       assert.ok(html.includes('</coralite-code-highlight>'))
     })
 
+    it('escapes raw HTML in fenced code blocks exactly once', () => {
+      const md = '```html\n<template id="card"></template>\n```'
+      const html = convertMarkdownToTimelineHtml(md)
+      assert.ok(html.includes('&lt;template id="card"&gt;&lt;/template&gt;'))
+      assert.strictEqual(html.includes('&amp;lt;'), false)
+    })
+
+    it('normalizes legacy escaped HTML in fenced code blocks once', () => {
+      const raw = convertMarkdownToTimelineHtml('```html\n<template id="card"></template>\n```')
+      const legacy = convertMarkdownToTimelineHtml('```html\n&lt;template id=&quot;card&quot;&gt;&lt;/template&gt;\n```')
+      assert.strictEqual(legacy, raw)
+      assert.strictEqual(legacy.includes('&amp;lt;'), false)
+    })
+
     it('converts markdown headings to coralite-heading components', () => {
       const md = '## Overview\n### Features\n#### Refactor'
       const html = convertMarkdownToTimelineHtml(md)
@@ -95,6 +109,21 @@ Version 1.0.0 release.
       assert.strictEqual(parsed.summary, 'Version 1.0.0 release.')
       assert.strictEqual(parsed.html.includes('coralite-heading level="2" text="coralite v1.0.0"'), false)
       assert.ok(parsed.html.includes('<coralite-heading level="3" text="Features"></coralite-heading>'))
+    })
+
+    it('ignores hash-prefixed lines inside fenced code blocks when deriving the title', () => {
+      const sampleWithCodeComments = `## Release Overview
+Version 1.0.0 release.
+
+\`\`\`bash
+# 1. First step
+# 2. Last step
+\`\`\`
+`
+      const parsed = parseReleaseNotesToEntry(sampleWithCodeComments, '1.0.0', 'coralite')
+      assert.strictEqual(parsed.title, 'coralite v1.0.0')
+      assert.ok(parsed.html.includes('# 1. First step'))
+      assert.ok(parsed.html.includes('# 2. Last step'))
     })
   })
 

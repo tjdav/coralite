@@ -112,6 +112,50 @@ describe('Codeberg release helper', () => {
       assert.strictEqual(calls[1].body.draft, false)
     })
 
+    it('normalizes escaped code snippets before publishing to Codeberg', async () => {
+      const calls = []
+      const mockFetch = async (url, options = {}) => {
+        calls.push({
+          url,
+          method: options.method || 'GET',
+          body: options.body ? JSON.parse(options.body) : null
+        })
+        if (options.method === 'GET') {
+          return {
+            status: 404,
+            ok: false,
+            text: async () => 'Not Found'
+          }
+        }
+        if (options.method === 'POST') {
+          return {
+            status: 201,
+            ok: true,
+            json: async () => ({
+              id: 98767,
+              html_url: 'https://codeberg.org/tjdavid/coralite/releases/tag/coralite-v1.0.0'
+            })
+          }
+        }
+        throw new Error(`Unexpected call: ${options.method} ${url}`)
+      }
+
+      const result = await createOrUpdateCodebergRelease({
+        tag: 'coralite-v1.0.0',
+        title: 'coralite v1.0.0',
+        body: '```html\n&lt;template&gt;&lt;/template&gt;\n```',
+        token: 'cb-test-token',
+        repoSlug: {
+          owner: 'tjdavid',
+          repo: 'coralite'
+        },
+        fetchFn: mockFetch
+      })
+
+      assert.strictEqual(result.success, true)
+      assert.strictEqual(calls[1].body.body, '```html\n<template></template>\n```')
+    })
+
     it('sets prerelease flag properly for rc/beta tags', async () => {
       const calls = []
       const mockFetch = async (url, options) => {

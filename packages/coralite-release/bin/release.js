@@ -443,10 +443,12 @@ program
 
       // Dry run pack for all selected packages upfront
       const restoreOriginalPkgs = () => {
-        for (const rel of plannedReleases) {
-          try {
-            writeFileSync(rel.pkg.path, rel.pkg.content)
-          } catch {
+        if (!options.dryRun) {
+          for (const rel of plannedReleases) {
+            try {
+              writeFileSync(rel.pkg.path, rel.pkg.content)
+            } catch {
+            }
           }
         }
         for (const target of copiedLlmsTargets) {
@@ -491,11 +493,13 @@ program
             }
           }
 
-          const tempPkgData = {
-            ...rel.pkg.data,
-            version: rel.newVersion
+          if (!options.dryRun) {
+            const tempPkgData = {
+              ...rel.pkg.data,
+              version: rel.newVersion
+            }
+            writeFileSync(rel.pkg.path, JSON.stringify(tempPkgData, null, 2) + '\n')
           }
-          writeFileSync(rel.pkg.path, JSON.stringify(tempPkgData, null, 2) + '\n')
 
           prompts.log.info(`📦 Verifying package content for ${rel.name}...`)
           // The dry-run pack only displays the file list. Without

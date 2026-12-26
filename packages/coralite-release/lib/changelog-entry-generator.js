@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
 import path from 'path'
 import semver from 'semver'
+import { normalizeReleaseMarkdown } from './release-markdown.js'
 
 /**
  * Formats an ISO date or timestamp into a readable date string (e.g., "Nov 2, 2026").
@@ -26,7 +27,8 @@ export function convertMarkdownToTimelineHtml (markdown) {
     return ''
   }
 
-  const lines = markdown.split(/\r?\n/)
+  const normalizedMarkdown = normalizeReleaseMarkdown(markdown)
+  const lines = normalizedMarkdown.split(/\r?\n/)
   const htmlParts = []
   let inCodeBlock = false
   let codeLanguage = ''
@@ -165,10 +167,32 @@ export function parseReleaseNotesToEntry (markdown, version, packageName = 'cora
   const lines = markdown.split(/\r?\n/)
   const bodyLines = []
   let foundOverview = false
+  let inCodeBlock = false
   const overviewLines = []
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim()
+    const rawLine = lines[i]
+    const line = rawLine.trim()
+    const isFenceLine = line.startsWith('```')
+
+    if (inCodeBlock) {
+      if (foundOverview) {
+        overviewLines.push(rawLine)
+      } else {
+        bodyLines.push(rawLine)
+      }
+      if (isFenceLine) {
+        inCodeBlock = false
+      }
+      continue
+    }
+
+    if (isFenceLine) {
+      inCodeBlock = true
+      foundOverview = false
+      bodyLines.push(rawLine)
+      continue
+    }
 
     // Title from H1
     if (line.startsWith('# ') && !foundOverview) {

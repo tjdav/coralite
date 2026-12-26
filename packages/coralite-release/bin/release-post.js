@@ -11,6 +11,7 @@ import { sortTags, resolveBaselineTag, getCleanVersion } from '../lib/tags.js'
 import { createOrUpdateGitHubRelease, getRepoSlug, isPrerelease, stripLeadingHeading } from '../lib/github.js'
 import { createOrUpdateCodebergRelease, getCodebergRepoSlug } from '../lib/codeberg.js'
 import { updateChangelogData } from '../lib/changelog-entry-generator.js'
+import { normalizeReleaseMarkdown } from '../lib/release-markdown.js'
 
 const SYSTEM_PROMPT = `You are a technical writer assisting a solo developer with Coralite project releases.
 Your task is to generate a structured GitHub Release Post based on provided git commit messages and technical summaries.
@@ -43,7 +44,7 @@ Your task is to generate a structured GitHub Release Post based on provided git 
 - Group related commits into logical technical categories.
 - Translate technical jargon into clear, concise explanations without losing precision.
 - Ensure each release post feels unique by focusing on the specific changes of that version.
-- Escape HTML inside code samples ("&lt;script&gt;", not "<script>") and never emit "file://" links or local filesystem paths; reference repository files with GitHub blob URLs on the "main" branch.`
+- Keep HTML inside fenced code samples literal and unescaped ("<script>", not "&lt;script&gt;") so GitHub and the changelog render code once. Never emit "file://" links or local filesystem paths; reference repository files with GitHub blob URLs on the "main" branch.`
 
 /**
  * Extracts markdown content from an OpenAI-compatible API response choice,
@@ -625,7 +626,7 @@ ${frameworkContext ? `### Coralite Framework Context:\n${frameworkContext}` : ''
 
         s.stop('Release post generated!')
 
-        markdown = stripLeadingHeading(markdown, titleVersion, packageName)
+        markdown = normalizeReleaseMarkdown(stripLeadingHeading(markdown, titleVersion, packageName))
 
         prompts.log.info('Release Post Preview:')
         console.log('\n' + markdown + '\n')

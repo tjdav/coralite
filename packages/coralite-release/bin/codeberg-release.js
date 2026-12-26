@@ -15,6 +15,7 @@ import {
   stripLeadingHeading
 } from '../lib/codeberg.js'
 import { parseTagRef, getPackagePath } from './publish.js'
+import { normalizeReleaseMarkdown } from '../lib/release-markdown.js'
 
 program
   .name('coralite-codeberg-release')
@@ -239,7 +240,7 @@ async function processSingleTagRelease ({ tag, options, rootDir, repoSlug }) {
     }
   }
 
-  releaseBody = stripLeadingHeading(releaseBody, version, packageName)
+  releaseBody = normalizeReleaseMarkdown(stripLeadingHeading(releaseBody, version, packageName))
 
   prompts.log.info(`\nTarget Tag:   ${tag}`)
   prompts.log.info(`Release Name: ${title}`)
