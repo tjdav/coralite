@@ -19,6 +19,7 @@ import { existsSync } from 'node:fs'
  * @class
  * @param {Object} [options={}] - Options for configuring the collection
  * @param {string} [options.rootDir=''] - The root directory path for the collection
+ * @param {boolean} [options.allowMissingRoot=false] - Allow a missing root directory without throwing
  * @param {CoraliteCollectionEventSet} [options.onSet] - Event handler for when documents are set
  * @param {CoraliteCollectionEventUpdate} [options.onUpdate] - Event handler for when documents are updated
  * @param {CoraliteCollectionEventDelete} [options.onDelete] - Event handler for when documents are deleted
@@ -29,7 +30,7 @@ function CoraliteCollection (options = { rootDir: '' }) {
    */
   this.rootDir = path.join(options.rootDir)
 
-  if (!existsSync(this.rootDir)) {
+  if (!options.allowMissingRoot && !existsSync(this.rootDir)) {
     throw new CoraliteError('Root directory was not found: ' + this.rootDir, {
       filePath: this.rootDir
     })

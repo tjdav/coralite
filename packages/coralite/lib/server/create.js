@@ -692,15 +692,30 @@ export async function createCoralite ({
     createSession: renderer.createSession
   })
 
-  app.components = await getHtmlFiles({
-    path: app.options.components,
-    recursive: true,
-    type: 'component',
-    exclude: componentExclusions,
-    onFileSet: handlers.onComponentSet,
-    onFileUpdate: handlers.onComponentUpdate,
-    onFileDelete: handlers.onComponentDelete
-  })
+  if (existsSync(app.options.components)) {
+    app.components = await getHtmlFiles({
+      path: app.options.components,
+      recursive: true,
+      type: 'component',
+      exclude: componentExclusions,
+      onFileSet: handlers.onComponentSet,
+      onFileUpdate: handlers.onComponentUpdate,
+      onFileDelete: handlers.onComponentDelete
+    })
+  } else {
+    _handleErrorLocal({
+      level: 'WARN',
+      message: `Components directory not found: ${app.options.components}. Continuing with an empty component collection.`,
+      filePath: app.options.components
+    })
+    app.components = new CoraliteCollection({
+      rootDir: app.options.components,
+      allowMissingRoot: true,
+      onSet: handlers.onComponentSet,
+      onUpdate: handlers.onComponentUpdate,
+      onDelete: handlers.onComponentDelete
+    })
+  }
 
   // If fixture components exist, register them in development and testing modes
   if (normalizedFixtures?.components && (app.options.mode === 'development' || app.options.mode === 'testing') && existsSync(normalizedFixtures.components)) {
