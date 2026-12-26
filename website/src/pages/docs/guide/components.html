@@ -271,7 +271,7 @@
             </code-block>
 
             <h4 id="3-getters-derived-state">3. Getters (Derived State)</h4>
-            <p>Getters calculate state based on other state. They are pure, synchronous, and reactive, receiving a destructured context object <code>({ state, root, refs, slots, signal })</code>.</p>
+            <p>Getters calculate state based on other state. They are pure, synchronous, and reactive, receiving a destructured context object <code>({ state, route, root, refs, slots, signal, isServer, store })</code> plus ambient top-level plugin context. Environment-specific <code>server.context</code> and <code>client.context</code> are never injected into getters.</p>
             <code-block language="javascript">
         export const getters = {
           postCount: ({ state }) => state.posts.length

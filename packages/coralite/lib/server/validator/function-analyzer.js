@@ -120,7 +120,7 @@ export function analyzeFunctionBlock (
     if (targetParam.type === 'Identifier') {
       if (isStyleFn || isGetterFn) {
         if (targetParam.name === 'state') {
-          const typeName = isStyleFn ? 'CoraliteStyleContext ({ state, isServer, signal })' : 'CoraliteGetterContext ({ state, root, refs, slots, signal })'
+          const typeName = isStyleFn ? 'CoraliteStyleContext ({ state, isServer, signal })' : 'CoraliteGetterContext ({ state, route, root, refs, slots, signal, isServer, store, ...pluginContext })'
           diagnostics.push(createDiagnostic({
             code: 'CORALITE-E105',
             severity: 'error',

@@ -291,7 +291,7 @@ export default defineConfig({
         }
                 </code-block>
               </li>
-              <li><code>plugins</code> — Array of configured plugin instances created via <code>definePlugin</code>. Contexts defined in <code>server.context</code> and <code>client.context</code> are automatically injected into Component and Page handlers (<code>server()</code> and <code>client()</code>). Plugin context is never injected into isomorphic getters.
+              <li><code>plugins</code> — Array of configured plugin instances created via <code>definePlugin</code>. Top-level plugin <code>context</code> is injected into <code>server()</code>, <code>getters</code>, <code>client()</code>, <code>slots</code>, and <code>style</code> handlers. <code>server.context</code> is injected only into Component and Page <code>server()</code> handlers, and <code>client.context</code> only into <code>client()</code> handlers; environment-specific plugin context is never injected into isomorphic getters.
                 <code-block language="javascript">
         plugins: [
           myPlugin({ apiKey: 'secret-key' })

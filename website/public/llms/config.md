@@ -104,9 +104,10 @@ CSP note: Coralite serializes page getters, style functions, and client controll
 ## 4. Plugins Configuration
 
 - `plugins: [...]` registers plugins created with `definePlugin(...)`.
-- Injects resolved `server.context` into Component `server()` and Page `server()` handlers.
-- Injects resolved `client.context` into Component `client()` and Page `client()` handlers.
-- Plugin context is never injected into isomorphic getters.
+- Top-level plugin `context` is injected into `server()`, `getters`, `client()`, `slots`, and `style`.
+- Injects resolved `server.context` only into Component `server()` and Page `server()` handlers.
+- Injects resolved `client.context` only into Component `client()` and Page `client()` handlers.
+- Environment-specific `server.context` and `client.context` are never injected into isomorphic getters.
 
 ## 5. Server Options & Development Proxy (`server.proxy`)
 
