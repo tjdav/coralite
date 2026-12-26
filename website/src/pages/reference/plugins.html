@@ -165,7 +165,25 @@ export default definePlugin({
 
         <h2 id="client-hooks">Client hooks</h2>
 
-        <p>The <code>client</code> block is serialized into the browser bundle. It cannot reference module scope, so anything it needs must be imported inside the function or shipped through <code>client.config</code>.</p>
+        <p>The <code>client</code> block is serialized into the browser bundle. It cannot reference module scope, so anything it needs must be imported inside the function or shipped through <code>client.config</code>. Values in <code>client.config</code> are serialized JSON delivered as <code>pluginContext.config</code> to client context resolvers and as <code>config</code> to <code>client.init({ config, ... })</code>.</p>
+
+        <code-block language="javascript" filename="plugins/collector.js">
+export default definePlugin({
+  name: 'collector',
+  client: {
+    config: { endpoint: '/collect' },
+    init ({ config }) {
+      console.log('collector endpoint:', config.endpoint)
+    },
+    context: (pluginContext) => () => ({
+      collect: (event) => fetch(pluginContext.config.endpoint, {
+        method: 'POST',
+        body: JSON.stringify(event)
+      })
+    })
+  }
+})
+        </code-block>
 
         <div class="docs-table-wrap">
           <table class="docs-table">

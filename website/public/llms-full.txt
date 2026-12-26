@@ -66,7 +66,7 @@ When generating code or providing instructions for Coralite applications, you MU
 9. **NEVER mutate state inside `observe()` (`CORALITE-E302`)**: Mutating observed state inside its own observer causes infinite reactive loops and triggers diagnostic `CORALITE-E302`. `observe()` is strictly for external DOM synchronization or side-effects.
 10. **NEVER put test-specific attributes in `attributes` schema**: Schema pollution (`testId: String`, `bodyTestid: String`) leaks into public APIs and production bundles. Query via semantic roles, static `data-testid` in templates, or scoped host queries.
 11. **MUST write static plain-text `data-testid` attributes**: Author static test IDs (e.g., `<button data-testid="submit-btn">`). Never attempt dynamic bindings with template curlies (`data-testid="{{ ref_id }}"`). Authored test IDs are preserved verbatim as authored across development, testing, and E2E production test builds (`CORALITE_PRESERVE_TESTID=true`), and scoped via Playwright locator chaining (`comp.getByTestId('submit-btn')`).
-12. **Unified context in getters, style, and slots**: Handlers receive a single unified context object `{ state, root, refs, slots, signal }`. Parameters can be destructured (`({ state }) => ...`) or accessed via a context identifier (`(context) => context.state.prop`). Do not write `(state) => state.prop` because the parameter receives the context object, not state directly.
+12. **Unified context in getters, style, and slots**: Isomorphic handlers receive a single context object. Getters receive `{ state, route, root, refs, slots, signal, isServer, store }` plus ambient utilities from top-level plugin `context` (never environment-specific `server.context` or `client.context`). Style functions receive `CoraliteStyleContext` (`{ state, isServer, signal }`); slot builders receive their slot context. Parameters can be destructured (`({ state }) => ...`) or accessed via a context identifier (`(context) => context.state.prop`). Do not write `(state) => state.prop` because the parameter receives the context object, not state directly.
 13. **MUST keep `style` getters synchronous**: Style property getters receive `CoraliteStyleContext` (`{ state, isServer, signal }`) and must be strictly synchronous (`CORALITE-E303`).
 14. **MUST handle accessible names without empty labels**: Never render empty `<label for="...">`. Use dynamic templates or accessible name fallback chains (`computedAriaLabel`). Elements with `role="button"` or `role="tab"` must never contain nested interactive elements (`<button>`, `<a>`, `<input>`).
 15. **SHOULD use Two-Phase resolvers for instance-dependent plugin context**: Use `(pluginContext) => (instanceContext) => ({ ... })` when plugin context depends on component instance state.
@@ -696,16 +696,21 @@ Isomorphic derived state computed synchronously from state and element context. 
 ```typescript
 type CoraliteGetterContext<TState = Record<string, any>> = {
   state: Readonly<TState>,
+  route: CoraliteRoute,
   root: HTMLElement | null,
   refs: (id: string) => HTMLElement | null,
   slots: CoraliteSlotsHelper,
-  signal: AbortSignal
+  signal: AbortSignal,
+  isServer: boolean,
+  store?: any,
+  [pluginContext: string]: any
 }
 ```
 
 #### Runtime Context Mechanics
-Getters strictly receive the single **Unified Context Object** `{ state, root, refs, slots, signal }` as their single argument.
-- **Destructured or Whole Context**: You can write `({ state }) => ...`, `({ refs, slots }) => ...`, or `(context) => context.state...`.
+Getters receive the single **Unified Context Object** `{ state, route, root, refs, slots, signal, isServer, store }` plus any ambient utilities provided by top-level plugin `context` (for example `$t`). Environment-specific plugin context (`server.context` or `client.context`) is never injected into getters; in development, accessing a registered server/client plugin key from a getter emits a warning explaining the getter isomorphism invariant. Use top-level plugin `context` for pure synchronous helpers, or run the plugin in `server()`, persist its result to `state`, and read from `state` in getters.
+
+- **Destructured or Whole Context**: You can write `({ state }) => ...`, `({ refs, slots }) => ...`, `({ state, $t }) => ...`, or `(context) => context.state...`.
 - **Parameter Binding Behavior**: If authored as `(state) => state.count`, JavaScript binds the context object itself to the parameter named `state`. Evaluating `state.count` accesses `context.count` which returns `undefined`. Use `({ state }) => state.count` or `(context) => context.state.count`.
 
 ```javascript
@@ -713,7 +718,9 @@ getters: {
   // Destructured context
   fullName: ({ state }) => `${state.firstName} ${state.lastName}`,
   hasIcon: ({ slots }) => slots.has('icon'),
-  // Whole context parameter
+  // Ambient top-level plugin context
+  greeting: ({ state, $t }) => $t(state.greetingKey),
+  // Whole context parameter (route is part of the getter context)
   displayName: (context) => `${context.state.title} (${context.route.path})`,
   inputLength: ({ refs }) => refs('field')?.value.length ?? 0
 }
@@ -969,20 +976,44 @@ export default definePlugin({
   rootDir: process.cwd(),
   filePath: fileURLToPath(import.meta.url),
 
+  config: {
+    apiEndpoint: { type: String, default: 'https://events.example.com' }
+  },
+
   server: {
+    config: {
+      apiKey: { type: String, default: '' }
+    },
     context: (pluginContext) => (instanceContext) => ({
-      trackServerEvent: (evt) => { /* ... */ }
+      trackServerEvent: (evt) => { /* use pluginContext.config.apiKey */ }
     }),
     onBeforeBuild: async ({ app }) => { /* ... */ }
   },
 
   client: {
+    config: {
+      trackEndpoint: '/collect',
+      sampleRate: 0.5
+    },
     context: (pluginContext) => (instanceContext) => ({
-      trackClientEvent: (evt) => { /* ... */ }
-    })
+      trackClientEvent: (evt) => { /* use pluginContext.config.trackEndpoint */ }
+    }),
+    init ({ config, onCleanup }) {
+      // `config` is the serialized client.config object.
+      const listener = () => { /* use config.trackEndpoint and config.sampleRate */ }
+      window.addEventListener('online', listener)
+      onCleanup(() => window.removeEventListener('online', listener))
+    }
   }
 })
 ```
+
+#### Plugin Configuration Delivery (`config`, `server.config`, `client.config`)
+
+- **Top-level `config`**: Shared plugin configuration schema/values validated at definition time. Declared keys are routed into the resolved `server.config` and `client.config` blocks.
+- **`server.config`**: Build-only values exposed to server hooks and server context resolvers. Never serialized into the client bundle.
+- **`client.config`**: Browser-bound values serialized into the runtime bundle. Available as `pluginContext.config` in client context Phase 1 and as the `config` property passed to `client.init({ config, runtime, app, route, onCleanup, store })`.
+- **Serialization boundary**: `client.config` must be plain JSON-serializable data. Function-valued config is `CORALITE-P302`, non-serializable values are `CORALITE-P210`, replacing it whole is `CORALITE-P209`, and serialized client functions referencing module scope are `CORALITE-P301`; unknown client hook/property keys are `CORALITE-P303`.
 
 #### Physical Path Resolution Precedence
 esbuild error mapping resolves plugin paths using precedence:
@@ -994,7 +1025,7 @@ esbuild error mapping resolves plugin paths using precedence:
 
 - **Top-Level Ubiquitous Context (`context`)**: Use `context: ({ app, config }) => (instanceContext) => ({ ... })` to provide synchronous ambient utilities (such as `$t` i18n functions, formatters, pure helpers) across **all** execution blocks: `server()`, `getters`, `client()`, `slots`, and `style`.
 - **Mutual Exclusivity (`CORALITE-P211`)**: A plugin must define either top-level `context` (for ubiquitous ambient helpers) OR environment-specific `server.context` / `client.context`. Defining both on the same plugin throws `CORALITE-P211`.
-- **Two-Phase Curried Context**: Currying `(pluginContext) => (instanceContext) => ({ ... })` ensures Phase 1 runs once at initialization and Phase 2 lazily resolves per component/page instance.
+- **Two-Phase Curried Context**: Currying `(pluginContext) => (instanceContext) => ({ ... })` ensures Phase 1 runs once at initialization and Phase 2 lazily resolves per component/page instance. In client context resolvers, `pluginContext.config` contains the serialized `client.config` object; in server context resolvers it contains the resolved shared and server config values.
 
 ### 7.3 Server & Client Lifecycle Hooks
 
@@ -1188,7 +1219,7 @@ export default defineConfig({
 })
 ```
 
-- **`plugins`**: Array of Coralite plugin objects defined via `definePlugin(...)`. Injected into `server()` and `client()` handlers of components and pages.
+- **`plugins`**: Array of Coralite plugin objects defined via `definePlugin(...)`. Top-level plugin `context` is ambient across `server()`, `getters`, `client()`, `slots`, and `style`. Environment-specific `server.context` and `client.context` are injected only into their respective handlers and are never injected into isomorphic getters.
 - **`server`**: Options for the servers started by `coralite dev` and `coralite test`; ignored by production builds (`coralite build`). `port` sets the starting port (default `3000`), `host` sets the bind address (default all interfaces), and `proxy` forwards HTTP and WebSocket requests to upstream targets. Proxy keys are path prefixes matched by path segment with the longest prefix winning; `/` is a catch-all, trailing slashes normalize except `/`, duplicate normalized prefixes and unknown option keys are rejected by `defineConfig`, and `/__coralite/*` is never proxied even under `/`. Each proxy value is either a target URL string shorthand or `{ target, changeOrigin=false, secure=true, ws=false, rewrite, headers, timeout }`: `target` must be an absolute `http:`, `https:`, `ws:`, or `wss:` URL with an optional base pathname (no query/hash; `ws`/`wss` normalize to HTTP/HTTPS transports); `changeOrigin` rewrites upstream `Host` to the target host unless explicit `headers.Host` is set; `secure: false` disables upstream TLS certificate verification; `ws: true` opts the prefix into WebSocket upgrade proxying; synchronous `rewrite(path)` receives the path including query and must return a `/`-prefixed path (throwing or invalid results log an error and return `500` without page fallthrough); `headers` is a `Record<string, string>` merged case-insensitively over incoming headers; `timeout` is a positive upstream inactivity timeout in milliseconds for HTTP proxy requests (no default; expiry returns `504` or terminates an in-progress stream; WebSocket tunnels are not timed out). Matched requests proxy before static files, `public/`, and page routes. Unmatched WebSocket upgrades and upgrades matching a non-`ws` entry receive `HTTP/1.1 404 Not Found` and close; upgrade errors destroy the socket and log a warning. Upstream HTTP failures return `502 Bad Gateway`, timeouts return `504 Gateway Timeout`, and warnings are logged without crashing the server. Proxy entries hot-reload when `coralite.config.js` changes. Guide: https://coralite.dev/docs/guide/proxying/ — Reference: https://coralite.dev/docs/reference/config/#server-options .
 
 ---

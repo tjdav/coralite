@@ -3,6 +3,7 @@
  * @import { CoraliteElement, CoraliteComponentRoot, CoraliteTextNode } from './dom.js'
  * @import { CoraliteModuleDefinitions, CoraliteAttributesDefinition, CoraliteModuleSlotFunction } from './module.js'
  * @import { CoralitePath, CoraliteFilePath, CoralitePage, CoraliteSession } from './core.js'
+ * @import { CoraliteRoute } from './globals.js'
  */
 
 /**
@@ -123,14 +124,25 @@
  */
 
 /**
- * Context passed to component isomorphic getters.
+ * Context passed to isomorphic component getters.
+ * Top-level plugin `context` properties are also available as ambient keys.
+ * Environment-specific plugin context (`server.context` and `client.context`) is never injected.
  * @template {Record<string, any>} [TState=Record<string, any>]
- * @typedef {Object} CoraliteGetterContext
+ * @typedef {Object} CoraliteGetterContextBase
  * @property {Readonly<TState>} state - Read-only reactive state proxy (client) or merged state (SSR).
+ * @property {CoraliteRoute} route - Matched SSR route or active client route.
  * @property {HTMLElement|null} root - Host custom element on client, null or AST node during SSR.
  * @property {(id: string) => HTMLElement|null} refs - Ref resolver returning matching element or null.
  * @property {CoraliteSlotsHelper} slots - Query interface for projected slotted content.
  * @property {AbortSignal} signal - Lifecycle abort signal aborted on element disconnection or state mutation.
+ * @property {boolean} isServer - True during build/SSR and false in the browser.
+ * @property {any} [store] - Configured global store when present.
+ */
+
+/**
+ * Getter context including arbitrary ambient top-level plugin context keys.
+ * @template {Record<string, any>} [TState=Record<string, any>]
+ * @typedef {CoraliteGetterContextBase<TState> & Record<string, any>} CoraliteGetterContext
  */
 
 /**

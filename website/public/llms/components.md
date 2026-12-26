@@ -63,7 +63,8 @@ export const attributes = {
 
 ### `getters`
 Pure derived state computed synchronously.
-* Receives unified context: `({ state, root, refs, slots, signal }) => value` or `(context) => context.state...`.
+* Receives unified context: `({ state, route, root, refs, slots, signal, isServer, store }) => value` plus ambient top-level plugin context (e.g. `({ state, $t }) => ...`), or `(context) => context.state...`.
+* Environment-specific `server.context` and `client.context` are never injected into getters; bridge server/client data through `state` or move synchronous helpers to top-level plugin `context`.
 * Synchronous only.
 
 ```javascript

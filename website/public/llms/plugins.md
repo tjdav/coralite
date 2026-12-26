@@ -33,11 +33,15 @@ export default definePlugin({
     }
   },
 
-  // Client lifecycle hooks
+  // Client lifecycle hooks and browser-bound plugin configuration
   client: {
-    init: `
-      // Injected client initialization code
-    `
+    config: {
+      timeZone: 'UTC'
+    },
+    init ({ config, onCleanup }) {
+      // `config` is the serialized client.config object.
+      onCleanup(() => {})
+    }
   }
 })
 ```
@@ -53,6 +57,27 @@ export default definePlugin({
    * Supplying `rootDir` and `filePath` ensures compiler diagnostic reports and AST auto-fixers map errors directly to physical files on disk.
 4. **No Bare Objects**:
    * Plugins must always be wrapped with `definePlugin(...)` for static verification and type inference.
+5. **Client Config Delivery (`client.config`)**:
+   * Build-time values needed in browser code belong in `client.config`, which must be plain JSON-serializable data. It is serialized into the client runtime and delivered as `pluginContext.config` to client context resolvers and as `config` to `client.init({ config, runtime, app, route, onCleanup, store })`.
+   * Never reference module scope from serialized client code (`CORALITE-P301`). Function-valued config is `CORALITE-P302`, non-serializable values are `CORALITE-P210`, replacing config whole is `CORALITE-P209`, and unknown client keys are `CORALITE-P303`.
+   * Use top-level shared `config` for values shared by build and browser, and `server.config` for build-only secrets.
+
+```javascript
+import { definePlugin } from 'coralite'
+
+export default definePlugin({
+  name: 'collector',
+  client: {
+    config: { endpoint: '/collect' },
+    context: (pluginContext) => () => ({
+      collect: (event) => fetch(pluginContext.config.endpoint, {
+        method: 'POST',
+        body: JSON.stringify(event)
+      })
+    })
+  }
+})
+```
 
 ## 3. Context Injection Targets & Getter Invariant
 
