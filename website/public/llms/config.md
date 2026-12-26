@@ -28,7 +28,7 @@ export default defineConfig({
   public: 'public',             // Static assets directory copied to output
   output: 'dist',               // Production output directory
   pages: 'src/pages',           // HTML route files
-  components: 'src/components', // Custom element HTML files
+  components: 'src/components', // Custom element HTML files (optional directory; missing emits a warning)
 
   // Build & Server Options
   mode: 'production',           // 'development' | 'production' | 'testing'

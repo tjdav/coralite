@@ -9,6 +9,44 @@ import { tmpdir } from 'node:os'
  * @import {CoraliteCollectionItem, HTMLData} from '../../../types/index.js'
  */
 
+describe('missing root handling', () => {
+  it('throws for a missing root by default', async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), 'coralite-missing-root-'))
+    try {
+      const missingDir = path.join(parent, 'does-not-exist')
+      assert.throws(
+        () => new CoraliteCollection({ rootDir: missingDir }),
+        /Root directory was not found/
+      )
+    } finally {
+      await rm(parent, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+
+  it('allows a missing root when explicitly enabled', async () => {
+    const parent = await mkdtemp(path.join(tmpdir(), 'coralite-missing-root-'))
+    try {
+      const missingDir = path.join(parent, 'does-not-exist')
+      const missingCollection = new CoraliteCollection({
+        rootDir: missingDir,
+        allowMissingRoot: true
+      })
+
+      assert.equal(missingCollection.rootDir, missingDir)
+      assert.deepEqual(missingCollection.list, [])
+      assert.deepEqual(Object.keys(missingCollection.collection), [])
+    } finally {
+      await rm(parent, {
+        recursive: true,
+        force: true
+      })
+    }
+  })
+})
+
 describe('CoraliteCollection', () => {
   /** @type {string} */
   let testDir

@@ -732,6 +732,32 @@ export default {
       assert.equal(existsSync(join(externalDir, 'keep.txt')), true)
     })
 
+    test('builds with a warning when the configured components directory is missing', () => {
+      const pageDir = join(tmpDir, 'pages')
+      const distDir = join(tmpDir, 'dist')
+
+      mkdirSync(pageDir, { recursive: true })
+      writeFileSync(join(tmpDir, 'coralite.config.js'), `
+export default {
+  components: 'components',
+  pages: 'pages',
+  output: 'dist'
+}
+`)
+      writeFileSync(join(pageDir, 'index.html'), '<!DOCTYPE html><html><body><h1>No components yet</h1></body></html>')
+
+      const output = runCli('build --verbose', {
+        cwd: tmpDir,
+        stdio: 'pipe'
+      }).toString()
+
+      assert.match(output, /Components directory not found/)
+      assert.match(output, /empty component collection/)
+      const outFile = join(distDir, 'index.html')
+      assert.equal(existsSync(outFile), true)
+      assert.match(readFileSync(outFile, 'utf8'), /No components yet/)
+    })
+
     test('errors when invoked with retired low-level flags -p or -o', () => {
       assert.throws(() => {
         runCli('build -c components -p pages -o dist', {
