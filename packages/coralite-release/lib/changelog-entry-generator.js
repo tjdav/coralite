@@ -129,19 +129,57 @@ export function convertMarkdownToTimelineHtml (markdown) {
 }
 
 /**
+ * Escapes HTML-significant characters in inline text.
+ * @param {string} text - Raw inline text
+ * @returns {string} Escaped text
+ */
+function escapeInlineHtml (text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/**
+ * Formats plain inline text while preserving markdown emphasis.
+ * @param {string} text - Plain inline text
+ * @returns {string} HTML formatted inline text
+ */
+function formatInlineText (text) {
+  return escapeInlineHtml(text)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+    .replace(/_([^_]+)_/g, '<em>$1</em>')
+}
+
+/**
  * Formats inline markdown tokens (links, code, bold, italics).
  * @param {string} text - Inline text string
  * @returns {string} HTML formatted inline text
  */
 function inlineFormat (text) {
-  const result = text
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/__([^_]+)__/g, '<strong>$1</strong>')
-    .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-    .replace(/_([^_]+)_/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
-  return result
+  const result = []
+  let lastIndex = 0
+  const tokenPattern = /`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)/g
+  let match
+
+  while ((match = tokenPattern.exec(text)) !== null) {
+    result.push(formatInlineText(text.slice(lastIndex, match.index)))
+
+    if (match[1] !== undefined) {
+      result.push(`<code>${escapeInlineHtml(match[1])}</code>`)
+    } else {
+      const href = escapeInlineHtml(match[3])
+      result.push(`<a href="${href}">${formatInlineText(match[2])}</a>`)
+    }
+
+    lastIndex = match.index + match[0].length
+  }
+
+  result.push(formatInlineText(text.slice(lastIndex)))
+  return result.join('')
 }
 
 /**
