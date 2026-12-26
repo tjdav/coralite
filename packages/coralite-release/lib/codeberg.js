@@ -7,6 +7,7 @@ import {
   stripLeadingHeading,
   matchesReleaseVersion
 } from './github.js'
+import { normalizeReleaseMarkdown } from './release-markdown.js'
 
 export {
   isPrerelease,
@@ -123,7 +124,7 @@ export async function createOrUpdateCodebergRelease ({
   const releaseTitle = title || tag
   const isPre = prerelease !== null ? prerelease : isPrerelease(tag)
   const cbToken = token || process.env.CODEBERG_TOKEN
-  const cleanedBody = stripLeadingHeading(body, tag, releaseTitle)
+  const cleanedBody = normalizeReleaseMarkdown(stripLeadingHeading(body, tag, releaseTitle))
 
   const activeFetch = fetchFn || (typeof globalThis.fetch === 'function' ? globalThis.fetch : null)
 

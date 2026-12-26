@@ -255,6 +255,51 @@ describe('GitHub release helper & changelog extraction', () => {
       }
     })
 
+    it('normalizes escaped code snippets before publishing to GitHub', async () => {
+      const calls = []
+      const mockFetch = async (url, options = {}) => {
+        calls.push({
+          url,
+          method: options.method || 'GET',
+          body: options.body ? JSON.parse(options.body) : null
+        })
+        if (url.includes('/tags/coralite-v1.0.0')) {
+          return {
+            status: 404,
+            ok: false,
+            text: async () => 'Not found'
+          }
+        }
+        return {
+          status: 201,
+          ok: true,
+          json: async () => ({
+            id: 998,
+            html_url: 'https://github.com/tjdav/coralite/releases/tag/coralite-v1.0.0'
+          })
+        }
+      }
+
+      const escapedNotes = '## Release Overview\n\n```html\n&lt;script type=&quot;module&quot;&gt;export const attributes = {}&lt;/script&gt;\n```'
+      const result = await createOrUpdateGitHubRelease({
+        tag: 'coralite-v1.0.0',
+        title: 'coralite v1.0.0',
+        body: escapedNotes,
+        token: 'test-token',
+        repoSlug: {
+          owner: 'tjdav',
+          repo: 'coralite'
+        },
+        fetchFn: mockFetch
+      })
+
+      assert.strictEqual(result.success, true)
+      const postedBody = calls[1].body.body
+      assert.ok(postedBody.includes('<script type="module">export const attributes = {}</script>'))
+      assert.strictEqual(postedBody.includes('&lt;script'), false)
+      assert.strictEqual(postedBody.includes('&amp;lt;'), false)
+    })
+
     it('strips redundant leading headings from release body before publishing', async () => {
       const calls = []
       const mockFetch = async (url, options = {}) => {
