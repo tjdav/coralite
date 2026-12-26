@@ -1065,6 +1065,8 @@ export const listsPlugin = definePlugin({
         }
 
         let destroyed = false
+        let pendingScrollRequest = null
+        let pendingScrollFrame = null
         const elementMap = new Map()
         const measurements = createMeasurementCache(defaultSize, { horizontal })
 
@@ -1079,6 +1081,14 @@ export const listsPlugin = definePlugin({
 
         function getContainerHeight () {
           return container.clientHeight || 400
+        }
+
+        function getActualViewportSize () {
+          return horizontal ? container.clientWidth : container.clientHeight
+        }
+
+        function hasViewportSize () {
+          return getActualViewportSize() > 0
         }
 
         function getViewportSize () {
@@ -1115,6 +1125,36 @@ export const listsPlugin = definePlugin({
             return
           }
           setScrollOffset(value)
+        }
+
+        function cancelPendingScrollFrame () {
+          if (pendingScrollFrame !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(pendingScrollFrame)
+          }
+          pendingScrollFrame = null
+        }
+
+        function schedulePendingScrollFrame () {
+          if (pendingScrollFrame !== null) {
+            return
+          }
+          const run = () => {
+            pendingScrollFrame = null
+            if (destroyed || !pendingScrollRequest) {
+              return
+            }
+            if (!hasViewportSize()) {
+              return
+            }
+            const request = pendingScrollRequest
+            pendingScrollRequest = null
+            applyScrollToKey(request.key, request.align)
+          }
+          if (typeof requestAnimationFrame === 'function') {
+            pendingScrollFrame = requestAnimationFrame(run)
+          } else {
+            run()
+          }
         }
 
         function getLayoutOptions () {
@@ -1547,9 +1587,19 @@ export const listsPlugin = definePlugin({
               return
             }
             const newWidth = getContainerWidth()
-            if (Math.abs(newWidth - lastContainerWidth) >= 1) {
+            const widthChanged = Math.abs(newWidth - lastContainerWidth) >= 1
+            if (widthChanged) {
               lastContainerWidth = newWidth
               positions = computePositions(items, effectiveKey, measurements, defaultSize, getLayoutOptions())
+            }
+            if (pendingScrollRequest && hasViewportSize()) {
+              if (widthChanged) {
+                renderVisibleWindow()
+              }
+              schedulePendingScrollFrame()
+              return
+            }
+            if (widthChanged) {
               if (anchor) {
                 const viewportSize = getViewportSize()
                 const derivedOffset = computeScrollOffsetFromAnchor(anchor, positions, anchorTo, viewportSize, horizontal)
@@ -1663,12 +1713,9 @@ export const listsPlugin = definePlugin({
 
         const unsubscribe = store.subscribe(handleStoreChange)
 
-        function scrollToKey (keyToScroll, { align = 'auto' } = {}) {
-          if (destroyed) {
-            return
-          }
-
-          const viewportSize = getViewportSize()
+        function applyScrollToKey (keyToScroll, align) {
+          const actualViewportSize = getActualViewportSize()
+          const viewportSize = actualViewportSize > 0 ? actualViewportSize : getViewportSize()
 
           for (let i = 0; i < 2; i++) {
             const pos = positions.find((p) => p.key === keyToScroll)
@@ -1714,6 +1761,26 @@ export const listsPlugin = definePlugin({
           }
         }
 
+        function scrollToKey (keyToScroll, { align = 'auto' } = {}) {
+          if (destroyed) {
+            return
+          }
+          const hasKey = positions.some(pos => pos.key === keyToScroll)
+          if (!hasKey) {
+            return
+          }
+          if (!hasViewportSize() && typeof ResizeObserver !== 'undefined') {
+            pendingScrollRequest = {
+              key: keyToScroll,
+              align
+            }
+            return
+          }
+          pendingScrollRequest = null
+          cancelPendingScrollFrame()
+          applyScrollToKey(keyToScroll, align)
+        }
+
         function getAnchor () {
           return anchor ? {
             key: anchor.key,
@@ -1727,6 +1794,8 @@ export const listsPlugin = definePlugin({
           }
           destroyed = true
 
+          pendingScrollRequest = null
+          cancelPendingScrollFrame()
           container.removeEventListener('scroll', onScroll)
           if (containerObserver) {
             containerObserver.disconnect()

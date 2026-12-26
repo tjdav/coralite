@@ -1,0 +1,65 @@
+<template id="lists-horizontal-window-hidden">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .hidden-shell {
+      display: none;
+    }
+    .hidden-window-container {
+      height: 120px;
+      border: 1px solid #ccc;
+    }
+    .hidden-window-item {
+      box-sizing: border-box;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #f7fbff;
+    }
+  </style>
+
+  <div class="hidden-shell" ref="shell">
+    <div class="hidden-window-container" ref="container" style="width: 390px"></div>
+  </div>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const items = Array.from({ length: 120 }, (_, index) => ({
+        id: `item-${index}`,
+        text: `Item ${index}`
+      }))
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial: items
+      })
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        virtual: 'window',
+        size: 60,
+        gap: 6,
+        overscan: 2,
+        create (item) {
+          const el = document.createElement('div')
+          el.className = 'hidden-window-item'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      window.__hiddenWindowHandle__ = handle
+      window.__hiddenWindowStore__ = store
+      window.__hiddenWindowReady__ = true
+    }
+  })
+</script>

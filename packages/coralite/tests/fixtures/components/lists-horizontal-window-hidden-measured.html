@@ -1,0 +1,72 @@
+<template id="lists-horizontal-window-hidden-measured">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .hidden-measured-shell {
+      display: none;
+    }
+    .hidden-measured-container {
+      width: 420px;
+      height: 100px;
+      border: 1px solid #ccc;
+    }
+    .hidden-measured-item {
+      box-sizing: border-box;
+      width: 90px;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #f6fff8;
+    }
+    .hidden-measured-item.wide {
+      width: 140px;
+    }
+  </style>
+
+  <div class="hidden-measured-shell" ref="shell">
+    <div class="hidden-measured-container" ref="container"></div>
+  </div>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const items = Array.from({ length: 30 }, (_, index) => ({
+        id: `measured-${index}`,
+        text: `Measured ${index}`,
+        wide: index % 2 === 1
+      }))
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial: items
+      })
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        virtual: 'window',
+        size: 'measure',
+        gap: 8,
+        overscan: 1,
+        create (item) {
+          const el = document.createElement('div')
+          el.className = item.wide
+            ? 'hidden-measured-item wide'
+            : 'hidden-measured-item'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      window.__hiddenMeasuredHandle__ = handle
+      window.__hiddenMeasuredReady__ = true
+    }
+  })
+</script>
