@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.9.0
+
+> Comparing `coralite-v1.8.0` to `HEAD`
+
+**Summary:** 7 commits
+
+### ✨ Features
+
+- add horizontal list layout (lists) ([a7c037c](https://github.com/tjdav/coralite/commit/a7c037cd712ff8085f6c95da427f00e6519a3828))
+
+### 🐛 Bug Fixes
+
+- tolerate missing components directory (server) ([067b6ba](https://github.com/tjdav/coralite/commit/067b6ba03d7c35fea317ad2eb92bd1fc54a448c1))
+- defer hidden windowed scrollToKey requests (lists) ([39f5a39](https://github.com/tjdav/coralite/commit/39f5a39485c535f9f2366a3702f60d9f0795cba4))
+- sync only changed public files during build (cli) ([6a5e3d1](https://github.com/tjdav/coralite/commit/6a5e3d1b2ad28687b81fb531b70465c3f80527ee))
+- keep Volar.js at 2.4 (compiler) ([dec1266](https://github.com/tjdav/coralite/commit/dec12660f9e55ceb9216a932daded5fad5129020))
+
+### 📚 Documentation
+
+- correct getter context and client.config references (reference) ([96f8093](https://github.com/tjdav/coralite/commit/96f80937c2a3a516e204c74552146b6d4ffe29bd))
+- update release changelog timeline [skip ci] (website) ([4997596](https://github.com/tjdav/coralite/commit/49975963d728964174ba603c3dfb6d293dff84d1))
+
+
 ## v1.8.0
 
 > Comparing `coralite-v1.7.0` to `HEAD`
