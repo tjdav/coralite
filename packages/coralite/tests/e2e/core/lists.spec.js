@@ -383,6 +383,196 @@ test.describe('Lists Plugin - horizontal windowed layout', () => {
   })
 })
 
+test.describe('Lists Plugin - hidden horizontal scrollToKey', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/lists-horizontal-window-hidden/')
+    await page.waitForFunction(() => window.__hiddenWindowReady__ === true)
+  })
+
+  test('defers centered scrollToKey while hidden across viewport widths', async ({ page }) => {
+    for (const width of [390, 1024, 1440]) {
+      await page.evaluate(({ width }) => {
+        const shell = document.querySelector('.hidden-shell')
+        const container = document.querySelector('.hidden-window-container')
+        shell.style.display = 'none'
+        container.style.width = `${width}px`
+        window.__hiddenWindowHandle__.scrollToKey('item-60', {
+          align: 'center'
+        })
+      }, { width })
+
+      const hiddenWidth = await page.locator('.hidden-window-container').evaluate(el => el.clientWidth)
+      expect(hiddenWidth).toBe(0)
+
+      await page.evaluate(() => {
+        document.querySelector('.hidden-shell').style.display = 'block'
+      })
+
+      await expect.poll(async () => {
+        return page.evaluate(() => {
+          const container = document.querySelector('.hidden-window-container')
+          const target = Array.from(document.querySelectorAll('.hidden-window-item'))
+            .find(el => el.textContent === 'Item 60')
+          if (!target) {
+            return 999
+          }
+          const containerRect = container.getBoundingClientRect()
+          const targetRect = target.getBoundingClientRect()
+          return Math.abs(
+            (targetRect.left + (targetRect.width / 2)) -
+            (containerRect.left + (containerRect.width / 2))
+          )
+        })
+      }).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test('keeps the latest valid hidden request', async ({ page }) => {
+    await page.evaluate(() => {
+      const handle = window.__hiddenWindowHandle__
+      handle.scrollToKey('item-20', { align: 'center' })
+      handle.scrollToKey('item-80', { align: 'center' })
+      document.querySelector('.hidden-shell').style.display = 'block'
+    })
+
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const container = document.querySelector('.hidden-window-container')
+        const target = Array.from(document.querySelectorAll('.hidden-window-item'))
+          .find(el => el.textContent === 'Item 80')
+        if (!target) {
+          return 999
+        }
+        const containerRect = container.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        return Math.abs(
+          (targetRect.left + (targetRect.width / 2)) -
+          (containerRect.left + (containerRect.width / 2))
+        )
+      })
+    }).toBeLessThanOrEqual(1)
+  })
+
+  test('preserves a pending request when a missing key is requested', async ({ page }) => {
+    await page.evaluate(() => {
+      const handle = window.__hiddenWindowHandle__
+      handle.scrollToKey('item-20', { align: 'center' })
+      handle.scrollToKey('missing-key', { align: 'start' })
+      document.querySelector('.hidden-shell').style.display = 'block'
+    })
+
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const container = document.querySelector('.hidden-window-container')
+        const target = Array.from(document.querySelectorAll('.hidden-window-item'))
+          .find(el => el.textContent === 'Item 20')
+        if (!target) {
+          return 999
+        }
+        const containerRect = container.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        return Math.abs(
+          (targetRect.left + (targetRect.width / 2)) -
+          (containerRect.left + (containerRect.width / 2))
+        )
+      })
+    }).toBeLessThanOrEqual(1)
+  })
+
+  test('drops a pending key removed before reveal', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__hiddenWindowHandle__.scrollToKey('item-60', { align: 'center' })
+      window.__hiddenWindowStore__.remove('item-60')
+      document.querySelector('.hidden-shell').style.display = 'block'
+    })
+
+    await page.evaluate(() => {
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+
+    const containerState = await page.locator('.hidden-window-container').evaluate((el) => ({
+      scrollLeft: el.scrollLeft,
+      hasRemovedItem: Array.from(el.querySelectorAll('.hidden-window-item'))
+        .some(item => item.textContent === 'Item 60')
+    }))
+    expect(containerState.scrollLeft).toBe(0)
+    expect(containerState.hasRemovedItem).toBe(false)
+  })
+
+  test('cancels pending work on destroy and still scrolls immediately when visible', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__hiddenWindowHandle__.scrollToKey('item-60', { align: 'center' })
+      window.__hiddenWindowHandle__.destroy()
+      document.querySelector('.hidden-shell').style.display = 'block'
+    })
+
+    await page.evaluate(() => {
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    })
+    const scrollLeftAfterDestroy = await page.locator('.hidden-window-container').evaluate(el => el.scrollLeft)
+    expect(scrollLeftAfterDestroy).toBe(0)
+
+    await page.goto('/lists-horizontal-window-hidden/')
+    await page.waitForFunction(() => window.__hiddenWindowReady__ === true)
+    await page.evaluate(() => {
+      document.querySelector('.hidden-shell').style.display = 'block'
+    })
+    await expect.poll(async () => {
+      return page.locator('.hidden-window-container').evaluate(el => el.clientWidth)
+    }).toBeGreaterThan(0)
+
+    await page.evaluate(() => {
+      window.__hiddenWindowHandle__.scrollToKey('item-60', { align: 'center' })
+    })
+
+    const centerDelta = await page.locator('.hidden-window-container').evaluate((container) => {
+      const target = Array.from(document.querySelectorAll('.hidden-window-item'))
+        .find(el => el.textContent === 'Item 60')
+      if (!target) {
+        return 999
+      }
+      const containerRect = container.getBoundingClientRect()
+      const targetRect = target.getBoundingClientRect()
+      return Math.abs(
+        (targetRect.left + (targetRect.width / 2)) -
+        (containerRect.left + (containerRect.width / 2))
+      )
+    })
+    expect(centerDelta).toBeLessThanOrEqual(1)
+  })
+})
+
+test.describe('Lists Plugin - hidden horizontal measured scrollToKey', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/lists-horizontal-window-hidden-measured/')
+    await page.waitForFunction(() => window.__hiddenMeasuredReady__ === true)
+  })
+
+  test('flushes after measured item widths settle', async ({ page }) => {
+    await page.evaluate(() => {
+      window.__hiddenMeasuredHandle__.scrollToKey('measured-2', { align: 'center' })
+      document.querySelector('.hidden-measured-shell').style.display = 'block'
+    })
+
+    await expect.poll(async () => {
+      return page.evaluate(() => {
+        const container = document.querySelector('.hidden-measured-container')
+        const target = Array.from(document.querySelectorAll('.hidden-measured-item'))
+          .find(el => el.textContent === 'Measured 2')
+        if (!target) {
+          return 999
+        }
+        const containerRect = container.getBoundingClientRect()
+        const targetRect = target.getBoundingClientRect()
+        return Math.abs(
+          (targetRect.left + (targetRect.width / 2)) -
+          (containerRect.left + (containerRect.width / 2))
+        )
+      })
+    }).toBeLessThanOrEqual(1)
+  })
+})
+
 test.describe('Lists Plugin - horizontal measured widths and inline headers', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/lists-horizontal-window-measured/')
