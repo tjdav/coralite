@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <page-meta no-hydration
+    title="Coralite v1.9.0 Released: What Changed in 1.9.0"
+    description="Coralite v1.9.0 speeds up static builds with incremental public asset sync, allows projects without a components directory, and adds horizontal list layouts."
+    section="Blog"
+    type="article"></page-meta>
+  <article-meta no-hydration
+    published="2026-12-26"
+    author="Thomas David"></article-meta>
+</head>
+<body>
+  <script type="module">
+    export const meta = {}
+  </script>
+  <site-header></site-header>
+
+  <main id="main-content" tabindex="-1" class="page-container page-container--post">
+    <ui-breadcrumb>
+      <a href="/blog/">Blog</a>
+      <span class="separator">/</span>
+      <a href="/changelog/">Releases</a>
+      <span class="separator">/</span>
+      <span>Coralite v1.9.0 Released</span>
+    </ui-breadcrumb>
+
+    <article class="post-content">
+      <div class="post-header">
+        <ui-badge variant="violet">Release</ui-badge>
+        <h1>Coralite v1.9.0 Released</h1>
+        <p class="subhead">Coralite v1.9.0 speeds up static site builds with incremental public asset syncing and allows pages-only projects to build without a `components` directory. For progressive client-side enhancement, `coralite/plugins/lists` adds horizontal list layouts and defers `scrollToKey()` calls on hidden windowed containers.</p>
+
+        <div class="author-row">
+          <ui-avatar initials="TD" size="sm"></ui-avatar>
+          <div class="author-info">
+            <span class="author-name">Thomas David</span>
+            <span class="meta">December 26, 2026</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="post-body">
+        <p>Coralite v1.9.0 shipped on December 26, 2026. This post highlights what changed. The complete list of commits and links is in the <a href="/changelog/#coralite-v1-9-0">changelog entry for v1.9.0</a>.</p>
+
+<h2 id="horizontal-list-layout">Horizontal List Layout</h2>
+<p><code>lists.bind()</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/plugins/lists.js">lists.js</a> now supports <code>layout: 'horizontal'</code> for both standard and windowed virtual (<code>virtual: 'window'</code>) lists.</p>
+<ul>
+  <li>Applies single-row flex and horizontal scroll styles (<code>display: flex</code>, <code>flexDirection: 'row'</code>, <code>flexWrap: 'nowrap'</code>, <code>alignItems: 'flex-start'</code>, <code>overflowX: 'auto'</code>, plus <code>columnGap</code> in non-virtual mode when <code>gap</code> is set) and restores the container's original inline styles on <code>destroy()</code>.</li>
+  <li>Supports fixed numeric <code>size</code> values (<code>width</code> and <code>flexBasis</code> on non-header items) and dynamic width measurement (<code>size: 'measure'</code>) via <code>getBoundingClientRect().width</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/plugins/lists.js#L709-L746">lists.js</a>.</li>
+  <li>Operates <code>computeVisibleRange</code>, <code>computeScrollOffsetFromAnchor</code>, <code>scrollToKey</code>, <code>anchorTo: 'end'</code>, and <code>followOnAppend</code> (including <code>'smooth'</code>) along <code>scrollLeft</code>, <code>scrollWidth</code>, and <code>clientWidth</code>, using <code>translateX(...)</code> positioning and left/right spacers in windowed mode.</li>
+  <li>Creates <code>lists-infinite-sentinel-left</code> and <code>lists-infinite-sentinel-right</code> sentinels in <code>setupInfiniteScroll</code> with horizontal <code>rootMargin</code> (<code>0px &lt;reachThreshold&gt;px</code>) for <code>onReachStart</code> and <code>onReachEnd</code>.</li>
+  <li>Renders group headers (<code>groupBy</code> / <code>createHeader</code>) inline along the row, ignores <code>stickyGroups</code> (vertical-only), and emits a one-time console warning for <code>direction: rtl</code> containers while continuing with LTR geometry.</li>
+  <li>Adds Playwright tests in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/e2e/core/lists.spec.js#L57-L468">lists.spec.js</a>.</li>
+</ul>
+<code-block language="html">
+&lt;template id="media-strip"&gt;
+  &lt;div class="strip-container" ref="container"&gt;&lt;/div&gt;
+&lt;/template&gt;
+
+&lt;style&gt;
+  .strip-container {
+    width: 480px;
+    height: 120px;
+  }
+  .strip-item {
+    box-sizing: border-box;
+    height: 80px;
+    padding: 8px;
+  }
+&lt;/style&gt;
+
+&lt;script type="module"&gt;
+  export function client ({ refs, lists, signal }) {
+    const store = lists.createStore({
+      key: item =&gt; item.id,
+      initial: Array.from({ length: 300 }, (_, i) =&gt; ({
+        id: `item-${i}`,
+        label: `Item ${i}`
+      }))
+    })
+
+    lists.bind({
+      container: refs('container'),
+      store,
+      signal,
+      layout: 'horizontal',
+      virtual: 'window',
+      size: 120,
+      gap: 10,
+      overscan: 2,
+      anchorTo: 'end',
+      followOnAppend: true,
+      create (item) {
+        const el = document.createElement('div')
+        el.className = 'strip-item'
+        el.textContent = item.label
+        return el
+      }
+    })
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="tolerate-missing-components-directory">Tolerate Missing Components Directory</h2>
+<p><code>createCoralite</code> and the CLI now allow projects without a <code>components</code> directory to build instead of failing startup. When the configured <code>components</code> directory does not exist, Coralite emits a <code>WARN</code>-level diagnostic through <code>onError</code> and proceeds with an empty <code>CoraliteCollection</code>.</p>
+<ul>
+  <li>Adds <code>allowMissingRoot</code> (default <code>false</code>) to <code>CoraliteCollection</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/collection.js#L22-L33">collection.js</a> so callers can initialize an empty collection without throwing <code>CoraliteError</code>.</li>
+  <li>Checks <code>existsSync(app.options.components)</code> in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/lib/server/create.js#L695-L718">create.js</a>, logs a <code>WARN</code> when missing, and instantiates <code>CoraliteCollection</code> with <code>allowMissingRoot: true</code> while still throwing on missing <code>pages</code> directories.</li>
+  <li>Adds unit and CLI regression tests in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/collection.spec.js#L12-L48">collection.spec.js</a>, <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/server/missing-components.spec.js">missing-components.spec.js</a>, and <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/unit/lib/cli.spec.js#L735-L759">cli.spec.js</a>.</li>
+</ul>
+<code-block language="js">
+import { createCoralite } from 'coralite'
+
+const app = await createCoralite({
+  components: './components',
+  pages: './pages',
+  output: './dist',
+  onError: (data) =&gt; {
+    if (data.level === 'WARN') {
+      console.warn(data.message)
+    }
+  }
+})
+
+await app.build()
+</code-block>
+<code-block language="js">
+const collection = new CoraliteCollection({
+  rootDir: './components',
+  allowMissingRoot: true
+})
+</code-block>
+<h2 id="deferred-scrolltokey-for-hidden-windowed-lists">Deferred `scrollToKey` for Hidden Windowed Lists</h2>
+<p>Windowed lists in <code>coralite/plugins/lists</code> now defer <code>scrollToKey()</code> requests when the list container has a zero-sized active viewport, avoiding scroll calculations based on the <code>800</code>/<code>400</code> fallback dimensions.</p>
+<ul>
+  <li>Checks <code>clientWidth</code> (horizontal) or <code>clientHeight</code> (vertical) in <code>scrollToKey(key, { align })</code> and queues the request as <code>pendingScrollRequest</code> when the viewport size is <code>0</code> and <code>ResizeObserver</code> is available.</li>
+  <li>Renders the visible window when <code>ResizeObserver</code> reports a non-zero viewport size and flushes the latest queued request on the next <code>requestAnimationFrame</code> so measured item sizes (<code>size: 'measure'</code>) settle before applying the scroll offset.</li>
+  <li>Keeps immediate scrolling for visible containers, ignores missing keys without overwriting an existing valid request, drops keys removed from the store before reveal, and cancels pending animation frames and queued requests on <code>destroy()</code>.</li>
+  <li>Adds Playwright E2E coverage in <a href="https://github.com/tjdav/coralite/blob/main/packages/coralite/tests/e2e/core/lists.spec.js">lists.spec.js</a> for hidden fixed and measured horizontal strips, repeated reveal widths, missing/removed keys, and <code>destroy()</code> cleanup.</li>
+</ul>
+<code-block language="html">
+&lt;template id="tab-strip"&gt;
+  &lt;div ref="panel" class="panel" hidden&gt;
+    &lt;div ref="container" class="strip"&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;button ref="openBtn" type="button"&gt;Show &amp; Center Item 60&lt;/button&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  export function client ({ refs, lists, signal }) {
+    const panel = refs('panel')
+    const store = lists.createStore({
+      key: (item) =&gt; item.id,
+      initial: Array.from({ length: 100 }, (_, i) =&gt; ({
+        id: `item-${i}`,
+        label: `Item ${i}`
+      }))
+    })
+
+    const handle = lists.bind({
+      container: refs('container'),
+      store,
+      key: (item) =&gt; item.id,
+      layout: 'horizontal',
+      virtual: 'window',
+      size: 'measure',
+      create (item) {
+        const el = document.createElement('div')
+        el.textContent = item.label
+        return el
+      }
+    })
+
+    refs('openBtn').addEventListener('click', () =&gt; {
+      handle.scrollToKey('item-60', { align: 'center' })
+      panel.hidden = false
+    }, { signal })
+  }
+&lt;/script&gt;
+</code-block>
+<h2 id="bug-fixes-improvements">Bug Fixes &amp; Improvements</h2>
+<h2 id="incremental-public-asset-sync">Incremental Public Asset Sync</h2>
+<p>The CLI build replaces the unconditional <code>fs.cp</code> public directory copy and secondary tracking walk with a single incremental sync pass.</p>
+<ul>
+  <li>Compares file size, <code>mtime</code>, and mode to skip unchanged files, preserves symlinks and output hardlink groups, copies through atomic temporary files with reflinks, and populates <code>validFiles</code> in the same walk.</li>
+  <li>Switches stale cleanup, recursive deletion, and asset tracking to symlink-safe <code>Dirent</code> walks, with unit tests, CLI coverage, and a public-sync benchmark suite.</li>
+  <li>Reduces 3-iteration median build sync times across 50,000 files (51.2 MB) from 7852.25 ms to 353.01 ms (warm unchanged), 7651.21 ms to 356.05 ms (one changed file), and 8160.86 ms to 2475.73 ms (clean sync).</li>
+</ul>
+<h2 id="getter-context-and-plugin-config-documentation">Getter Context and Plugin Config Documentation</h2>
+<p>Aligns getter context types, LLM references, the component guide, validator diagnostics, and package agent notes with the runtime getter context (<code>route</code>, <code>isServer</code>, <code>store</code>, and ambient top-level plugin context, excluding environment-specific plugin context). Also documents <code>client.config</code> delivery to <code>pluginContext.config</code> and <code>client.init</code>, and refreshes the <code>docs-reference</code> visual snapshot.</p>
+<h2 id="volar-js-version-pin">Volar.js Version Pin</h2>
+<p>Pins Volar.js at <code>2.4</code> in the compiler package.</p>
+
+        <h2 id="get-started">Get Started</h2>
+        <p>Scaffold a new project with the create script, then start the development server:</p>
+
+        <code-block language="bash">
+npm create coralite@latest my-app
+cd my-app
+npm run dev
+        </code-block>
+
+        <p>The same command works with other package managers:</p>
+
+        <code-block language="bash">
+pnpm create coralite my-app
+yarn create coralite my-app
+        </code-block>
+      </div>
+
+      <article-author></article-author>
+
+      <div class="post-footer">
+        <a href="/blog/">← All posts</a>
+        <a href="/changelog/#coralite-v1-9-0">Full changelog →</a>
+      </div>
+    </article>
+  </main>
+
+  <site-footer></site-footer>
+</body>
+</html>

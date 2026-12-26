@@ -68,6 +68,14 @@ describe('Changelog entry generator & timeline conversion', () => {
       assert.ok(html.includes('<a href="https://coralite.dev">documentation</a>'))
       assert.ok(html.includes('<code>config</code>'))
     })
+
+    it('escapes angle brackets inside inline code and prose', () => {
+      const md = 'Use `0px <reachThreshold>px` with <unsafe> text.'
+      const html = convertMarkdownToTimelineHtml(md)
+      assert.ok(html.includes('<code>0px &lt;reachThreshold&gt;px</code>'))
+      assert.ok(html.includes('&lt;unsafe&gt;'))
+      assert.strictEqual(html.includes('<reachThreshold>'), false)
+    })
   })
 
   describe('parseReleaseNotesToEntry()', () => {
