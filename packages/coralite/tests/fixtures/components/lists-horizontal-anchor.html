@@ -1,0 +1,72 @@
+<template id="lists-horizontal-anchor">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .horizontal-anchor-container {
+      width: 320px;
+      height: 80px;
+      border: 1px solid #ccc;
+    }
+    .horizontal-chip {
+      box-sizing: border-box;
+      width: 90px;
+      height: 40px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #f4f8ff;
+    }
+  </style>
+
+  <div class="horizontal-anchor-container" ref="container"></div>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const initial = Array.from({ length: 12 }, (_, index) => ({
+        id: `chip-${index}`,
+        text: `Chip ${index}`
+      }))
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial
+      })
+
+      window.__horizontalReachStartCount__ = 0
+      window.__horizontalReachEndCount__ = 0
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        gap: 8,
+        anchorTo: 'end',
+        followOnAppend: true,
+        scrollEndThreshold: 40,
+        reachThreshold: 40,
+        onReachStart () {
+          window.__horizontalReachStartCount__++
+        },
+        onReachEnd () {
+          window.__horizontalReachEndCount__++
+        },
+        create (item) {
+          const el = document.createElement('div')
+          el.className = 'horizontal-chip'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      window.__horizontalAnchorHandle__ = handle
+      window.__horizontalAnchorStore__ = store
+      window.__horizontalAnchorReady__ = true
+    }
+  })
+</script>

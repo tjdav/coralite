@@ -1,0 +1,81 @@
+<template id="lists-horizontal-window-measured">
+  <style>
+    :host {
+      display: block;
+      padding: 1rem;
+    }
+    .horizontal-measured-container {
+      width: 420px;
+      height: 100px;
+      border: 1px solid #ccc;
+    }
+    .horizontal-measured-item {
+      box-sizing: border-box;
+      width: 90px;
+      height: 60px;
+      padding: 8px;
+      border: 1px solid #ddd;
+      background: #f5fff7;
+    }
+    .horizontal-measured-item.wide {
+      width: 140px;
+    }
+    .horizontal-measured-header {
+      box-sizing: border-box;
+      height: 40px;
+      padding: 4px 8px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+  </style>
+
+  <div class="horizontal-measured-container" ref="container"></div>
+</template>
+
+<script type="module">
+  import { defineComponent } from 'coralite'
+
+  export default defineComponent({
+    client ({ refs, lists }) {
+      const items = Array.from({ length: 40 }, (_, index) => ({
+        id: `measured-${index}`,
+        text: `Measured ${index}`,
+        group: `Group ${Math.floor(index / 10) + 1}`,
+        wide: index % 2 === 1
+      }))
+
+      const store = lists.createStore({
+        key: item => item.id,
+        initial: items
+      })
+
+      const handle = lists.bind({
+        container: refs('container'),
+        store,
+        key: item => item.id,
+        layout: 'horizontal',
+        virtual: 'window',
+        size: 'measure',
+        gap: 8,
+        overscan: 1,
+        stickyGroups: true,
+        groupBy: item => item.group,
+        createHeader (groupKey) {
+          const header = document.createElement('div')
+          header.className = 'horizontal-measured-header'
+          header.textContent = groupKey
+          return header
+        },
+        create (item) {
+          const el = document.createElement('div')
+          el.className = item.wide ? 'horizontal-measured-item wide' : 'horizontal-measured-item'
+          el.textContent = item.text
+          return el
+        }
+      })
+
+      window.__horizontalMeasuredHandle__ = handle
+      window.__horizontalMeasuredReady__ = true
+    }
+  })
+</script>
