@@ -122,6 +122,10 @@ export const buildOptions = {
       out: 'lib/utils/client/index'
     },
     {
+      in: './lib/client/utils/module-validator.js',
+      out: 'lib/utils/client/module-validator'
+    },
+    {
       in: './lib/client/utils/dom.js',
       out: 'lib/utils/client/dom'
     },

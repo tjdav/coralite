@@ -1001,6 +1001,7 @@ ScriptManager.prototype.compileComponents = async function (mode = 'production')
   const devToolsPath = fileURLToPath(import.meta.resolve('../client/utils/devtools.js'))
   const stylesheetsPath = fileURLToPath(import.meta.resolve('../client/utils/stylesheets.js'))
   const injectUtilsPath = fileURLToPath(import.meta.resolve('../client/utils/inject.js'))
+  const moduleValidatorPath = fileURLToPath(import.meta.resolve('../client/utils/module-validator.js'))
 
   entryCodeParts.push(`const globalClientHooks = {
     onBeforeComponentRender: [${this.scriptModules.map((_, i) => `onBeforeComponentRender_${i}`).join(', ')}].filter(Boolean),
@@ -1070,11 +1071,12 @@ ScriptManager.prototype.compileComponents = async function (mode = 'production')
   entryCodeParts.push(`import { createCoraliteClass, setupPageRuntime } from ${JSON.stringify(coraliteElementPath)};\n`)
   entryCodeParts.push(`import { createImportCSS } from ${JSON.stringify(stylesheetsPath)};\n`)
   entryCodeParts.push(`import { createCoraliteElement, formatCoraliteHTML, processHTML, processHTMLTarget } from ${JSON.stringify(injectUtilsPath)};\n`)
+  entryCodeParts.push(`import { validateModule } from ${JSON.stringify(moduleValidatorPath)};\n`)
   if (mode !== 'production') {
     entryCodeParts.push(`import { setupDevTools, registerDevToolsComponent } from ${JSON.stringify(devToolsPath)};\n`)
-    entryCodeParts.push('\nexport { getClientContext, createCoraliteClass, setupPageRuntime, globalClientHooks, setupDevTools, registerDevToolsComponent, clientPluginConfigs, initPlugins, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget };\n')
+    entryCodeParts.push('\nexport { getClientContext, createCoraliteClass, setupPageRuntime, globalClientHooks, setupDevTools, registerDevToolsComponent, clientPluginConfigs, initPlugins, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget, validateModule };\n')
   } else {
-    entryCodeParts.push('\nexport { getClientContext, createCoraliteClass, setupPageRuntime, globalClientHooks, clientPluginConfigs, initPlugins, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget };\n')
+    entryCodeParts.push('\nexport { getClientContext, createCoraliteClass, setupPageRuntime, globalClientHooks, clientPluginConfigs, initPlugins, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget, validateModule };\n')
   }
 
   this.virtualModules.clear()
