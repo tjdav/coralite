@@ -38,8 +38,8 @@ export function generateClientRuntime ({
   const shouldStripTestId = mode === 'production' && !preserveTestId && process.env.CORALITE_PRESERVE_TESTID !== 'true'
   const isProd = mode === 'production'
   const sharedImports = isProd
-    ? 'getClientContext, createCoraliteClass, globalClientHooks, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget'
-    : 'getClientContext, createCoraliteClass, globalClientHooks, setupDevTools, registerDevToolsComponent, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget'
+    ? 'getClientContext, createCoraliteClass, globalClientHooks, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget, validateModule'
+    : 'getClientContext, createCoraliteClass, globalClientHooks, setupDevTools, registerDevToolsComponent, initPlugins, setupPageRuntime, createImportCSS, formatCoraliteHTML, createCoraliteElement, processHTML, processHTMLTarget, validateModule'
   const localeImportBinding = localeChunkPath ? ',\n    { default: localePluginConfig }' : ''
   const localeImportSource = localeChunkPath ? `,\n    import('${base}assets/js/${localeChunkPath}')` : ''
   const initPluginsArgument = localeChunkPath ? 'localePluginConfig' : ''
@@ -103,6 +103,9 @@ export function generateClientRuntime ({
     import('${base}assets/js/manifest.js')${localeImportSource}
   ]);
 
+  if (typeof validateModule === 'function') {
+    coralite.validateModule = validateModule;
+  }
   const declarativeTags = ${JSON.stringify(declarativeTags)};
   if (typeof createImportCSS === 'function') {
     coralite.dom.importCSS = createImportCSS({

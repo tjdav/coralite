@@ -19,3 +19,4 @@ export * from './server/routes/match.js'
 
 export { createCoralite }
 export default createCoralite
+export { validateModule } from './client/utils/module-validator.js'

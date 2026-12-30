@@ -2,22 +2,7 @@ import { readFile, stat, access } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import { discoverHtmlFiles } from '../utils/html.js'
 import { formatValidationReport } from '../../shared/diagnostics.js'
-import {
-  createValidationContext,
-  parseIgnoreDirectives,
-  parseScriptAST,
-  validateTemplate,
-  validateAttributes,
-  validateContextOptions,
-  validateServerBlock,
-  validateGetters,
-  validateSlots,
-  validateStyle,
-  validateClientBlock,
-  validateClientNodeGlobals,
-  validateDefensiveGuards,
-  collectDeadCode
-} from '../validator/index.js'
+import { validateComponentSource } from '../../shared/component-validation.js'
 
 /**
  * @import {
@@ -26,35 +11,7 @@ import {
  * } from '../../../types/index.js'
  */
 
-/**
- * Validates component source code for unused getters, server state, attributes, refs, top-level client imports,
- * template expressions, serialization boundaries, Node globals in client(), reactive loops, and attribute mutexes.
- *
- * @param {string} sourceCode - Raw component file content
- * @param {string} [filePath=''] - Path to component file for context
- * @returns {CoraliteComponentValidationResult} Validation result with diagnostics, defined, unused, and coverage metrics
- */
-export function validateComponentSource (sourceCode, filePath = '') {
-  const context = createValidationContext(sourceCode, filePath, { kind: 'component' })
-
-  parseIgnoreDirectives(context)
-  parseScriptAST(context)
-  validateTemplate(context)
-
-  if (context.configObj) {
-    validateAttributes(context)
-    validateContextOptions(context)
-    validateServerBlock(context)
-    validateGetters(context)
-    validateSlots(context)
-    validateStyle(context)
-    validateClientBlock(context)
-    validateClientNodeGlobals(context)
-    validateDefensiveGuards(context)
-  }
-
-  return collectDeadCode(context)
-}
+export { validateComponentSource } from '../../shared/component-validation.js'
 
 /**
  * Validates a component file on disk statically.
